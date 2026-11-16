@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+v2/app_v2.yml
+v2/app_v2.ifpkg
+r5/
+.env
