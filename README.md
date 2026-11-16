@@ -2,7 +2,7 @@
 
 Go Vilnius Dify chatflow „Viešųjų pirkimų AI agentas v2“: pokalbiu surenka informaciją apie pirkimą, parengia techninės specifikacijos (TS) juodraštį ir per Power Automate sugeneruoja Word dokumentą pagal kainodaros šabloną.
 
-Dabartinė laida: **11-11 nr. 6** (`dist/`).
+Dabartinė laida: **11-11 nr. 6** (`dist/`). Auditas ir pakeitimų istorija – [`docs/AUDITAS.md`](docs/AUDITAS.md).
 
 ## Kaip įdiegti
 
@@ -48,6 +48,7 @@ Pakeitimai rašomi laisva forma. Juodraštis paprastai parengiamas automatiškai
 | `tpl/` | Word šablonų paruošimas: `originalai/` → `make.sh` → `out/`; `pa_sim.py` imituoja Power Automate |
 | `fixtures/pa_flow_definition.json` | Power Automate srauto apibrėžtis (testams) |
 | `dist/` | paskutinė pateikta laida (`.ifpkg` importui ir `.yml` peržiūrai) |
+| `docs/AUDITAS.md` | agento auditas: pradinė būklė, spragos, visos peržiūros ir laidų pakeitimai (iki nr. 6), atviri klausimai |
 
 ## Kaip surinkti ir patikrinti
 
