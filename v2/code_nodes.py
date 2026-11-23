@@ -92,6 +92,11 @@ KAIN_RAIDES = {
     "d": ("islaidu_atlyginimo", "Išlaidų atlyginimas"),
 }
 KAIN_PAVADINIMAI = {v[0]: v[1].split(" – ")[0].lower() for v in KAIN_RAIDES.values()}
+BUDO_PAV = {"mazos_vertes": "mažos vertės pirkimas", "supaprastintas": "supaprastintas pirkimas", "tarptautinis": "tarptautinis pirkimas"}
+UZS_PAV = {"vienkartinis": "vienkartinis", "periodinis_fiksuotas": "nuolatinis, be atskirų užsakymų",
+           "periodinis_pagal_uzsakymus": "pagal atskirus užsakymus (pagal poreikį)", "misrus": "mišrus"}
+VIETOS_PAV = {"adresas": "konkrečiu adresu", "uzsakovo_patalpos": "Užsakovo patalpose", "tiekejo_patalpos": "Tiekėjo patalpose",
+              "nuotolinis": "nuotoliniu būdu", "derinama": "derinama su Užsakovu"}
 KAIN_KLAUSIMAS = ("Word failui dar reikia kainodaros būdo – parašykite vieną raidę:\n"
                   + "\n".join(r + ". " + v[1] for r, v in KAIN_RAIDES.items()))
 KAIN_KLAUSIMAS_WORD = ("Word failui dar reikia kainodaros būdo – pagal jį parenkamas Word šablonas. Parašykite vieną raidę:\n"
@@ -146,6 +151,27 @@ def _budas(rusis, verte, mazos_pp, mazos_darbai, tarpt_pp, tarpt_darbai):
 
 def _uzpildyta(b, k):
     return bool(str(b.get(k, "") or "").strip())
+
+
+def _eur_txt(x):
+    return "{:,.0f}".format(x).replace(",", " ")
+
+
+def _neaiskus_skaicius(q, reiksme):
+    """Vertė užrašyta netaisyklingomis skaitmenų grupėmis („90 00“, „15 0000“) – neaišku, ar tai 9 000, ar 90 000.
+    Grąžina (užrašas, variantas1, variantas2) arba None. Tikrinama tik tada, kai užrašas susijęs su ką tik nurodyta verte."""
+    v = _sk(reiksme)
+    for m in re.finditer(r"(?<![\d.,])(\d{1,3})((?:[ \u00a0]\d{1,4}){1,3})(?![\d])", q or ""):
+        gr = m.group(2).split()
+        if all(len(g) == 3 for g in gr):
+            continue
+        sujungta = int(m.group(1) + "".join(gr))
+        taisyta = int(m.group(1) + "".join((g + "000")[:3] for g in gr))
+        if sujungta == taisyta or sujungta < 100:
+            continue
+        if v is None or int(v) in (sujungta, taisyta):
+            return (m.group(0).strip(), sujungta, taisyta)
+    return None
 
 
 def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dokumentas: bool = False,
@@ -338,6 +364,15 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
             pastabos.append("įkelto dokumento paskirtį vartotojas nurodė pats (" + b["dokumento_rezimas"] +
                             ") – apie tai nebeklausk, tik vienu sakiniu pasakyk, kaip dokumentą naudosi")
 
+    # vertė, užrašyta neaiškiai („90 00“): neįrašoma spėjant – vartotojo paklausiama, kuris skaičius teisingas
+    if "pirkimo_verte_eur" in atn and str(atn.get("pirkimo_verte_eur") or "").strip():
+        neaiskus = _neaiskus_skaicius(q, b.get("pirkimo_verte_eur", ""))
+        if neaiskus:
+            b["pirkimo_verte_eur"] = ""
+            b["_verte_neaiski"] = "„%s“ – ar tai %s, ar %s Eur be PVM" % (neaiskus[0], _eur_txt(neaiskus[1]), _eur_txt(neaiskus[2]))
+            pastabos.append("vartotojas vertę užrašė neaiškiai (" + b["_verte_neaiski"] + "?) – jos neįrašiau; paklausk būtent šio dalyko")
+        else:
+            b.pop("_verte_neaiski", None)
     if nori_word_buvo and b.get("kainodara_tipas") and ketinimas in ("informacija", "kita", "taisyti"):
         ketinimas = "generuoti"  # vartotojas atsakė į kainodaros klausimą, kurio reikėjo Word failui – tęsiame į Word
     budas = _budas(b.get("pirkimo_rusis", ""), b.get("pirkimo_verte_eur", ""),
@@ -347,6 +382,8 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
         b["skaidymas_i_dalis"] = "ne"
 
     truksta = [(k, t) for k, t in PRIVALOMI if not _uzpildyta(b, k)]
+    if b.get("_verte_neaiski") and not _uzpildyta(b, "pirkimo_verte_eur"):
+        truksta = [(k, ("numatoma pirkimo vertė: parašėte " + str(b["_verte_neaiski"]) + "?") if k == "pirkimo_verte_eur" else t) for k, t in truksta]
     verte_txt = str(b.get("pirkimo_verte_eur", "") or "")
     if verte_txt.strip() and _sk(verte_txt) is None and not _ascii(verte_txt).startswith("nezin"):
         truksta.append(("pirkimo_verte_eur", "numatoma pirkimo vertė vienu skaičiumi, Eur be PVM (dabar įrašyta: „" + verte_txt[:80] + "“)"))
@@ -420,7 +457,20 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
     word_klausimas = ""
     if (veiksmas == "pokalbis" and not turi_jd and not truksta and objektas_zinomas and not patvirtinti_nauja
             and not failas_neperskaitytas and ketinimas != "naujas_pirkimas"):
-        word_klausimas = WORD_KLAUSIMAS + (WORD_KLAUSIMAS_SALYGOS if siulyti_numatytuosius else "")
+        # pagrindiniai duomenys parodomi prieš generuojant: rašybos ar atpažinimo klaida (pvz. vertė) pastebima iki Word failo
+        sv_ = _sk(b.get("pirkimo_verte_eur", ""))
+        duom = []
+        if sv_:
+            duom.append("numatoma vertė – **" + _eur_txt(sv_) + " Eur be PVM**" + (" (" + BUDO_PAV[budas] + ")" if budas in BUDO_PAV else ""))
+        duom.append("kainodara – " + KAIN_PAVADINIMAI.get(b.get("kainodara_tipas", ""), "mišri"))
+        if b.get("uzsakymo_modelis") in UZS_PAV:
+            duom.append("užsakymas – " + UZS_PAV[b["uzsakymo_modelis"]])
+        if b.get("vykdymo_vieta_tipas") in VIETOS_PAV:
+            duom.append("vykdymo vieta – " + VIETOS_PAV[b["vykdymo_vieta_tipas"]])
+        duom.append("skaidymas į dalis – " + ("taip" if b.get("skaidymas_i_dalis") == "taip" else "ne"))
+        santrauka = ("Pagrindiniai duomenys, pagal kuriuos bus parengtas dokumentas:\n" + "\n".join("- " + x + ";" for x in duom)
+                     + "\nJei kuris nors neteisingas – parašykite pataisymą.\n\n")
+        word_klausimas = santrauka + WORD_KLAUSIMAS + (WORD_KLAUSIMAS_SALYGOS if siulyti_numatytuosius else "")
         b["_klausta"] = "word"
 
     # priminimas „rašyk juodraštį“: tik vieną kartą, ne pirmame atsakyme ir tik kai trūksta nebedaug
@@ -443,7 +493,7 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
     if kain_atsakyta:
         taisymo_nurodymas = ("Kainodaros būdas – " + KAIN_PAVADINIMAI.get(kain_atsakyta, kain_atsakyta) + ". Pagal tai sutvarkyk "
                              "3 skyriaus eilutę „Kainodara:“ ir 6.1.1 punktą (sakinį apie maksimalią Sutarties vertę), daugiau nieko nekeisk.")
-    truksta_zmogui = ", ".join(TRUMPAI.get(k, t) for k, t in truksta)
+    truksta_zmogui = ", ".join((t if k == "pirkimo_verte_eur" and b.get("_verte_neaiski") else TRUMPAI.get(k, t)) for k, t in truksta)
     # vartotojas prašė Word, o gauna juodraštį – tai turi būti paaiškinta atsakymo pradžioje, kitaip atrodo kaip klaida
     jd_ivadas = ""
     if ketinimas == "generuoti" and veiksmas == "atnaujinti":
@@ -579,7 +629,8 @@ def main(tekstas: str, senas: str = "", q: str = "", word_truksta: str = "", iva
     if (word_truksta or "").strip():  # be kainodaros Word nesugeneruojamas – klausimas raidėmis (atsakymą supranta kodas)
         pabaiga = ("\n\n---\n✅ Juodraštis išsaugotas. " + word_truksta.strip()[:1500] +
                    "\n\nTada Word failui parašykite **generuok**. Kitus pakeitimus galite rašyti laisva forma.")
-    return {"juodrastis": dok[:80000], "rodyti": rodyti + sablono + pabaiga, "patvirtinta": False}
+    return {"juodrastis": dok[:80000], "rodyti": rodyti + sablono + pabaiga, "patvirtinta": False,
+            "pastabos": ("📝 Rengėjo pastabos:\n" + past[:6000]) if past else ""}
 '''
 
 

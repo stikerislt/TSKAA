@@ -181,8 +181,11 @@ step(c, "perkam startuolių apžvalgas, paslaugos, 15000 eur, fiksuoti įkainiai
      {"ketinimas": "informacija", "atnaujinimai": dict(INFO, kainodara_tipas="fiksuoto_ikainio")},
      "Atsakymas: pokalbis", **{"LLM Pokalbis": "Siūlomos standartinės sąlygos ..."})
 assert "Ar norite pirminį juodraštį gauti Word formatu?" in c.history[-1][1]
+assert "numatoma vertė – **15 000 Eur be PVM** (mažos vertės pirkimas)" in c.history[-1][1], c.history[-1][1]
 ans, path = step(c, "taip", "sugedęs atsakymas", "Answer (po juodraščio)",
-                 **{"LLM Juodraštis": JD, "LLM Kokybės patikra (po juodraščio)": '{"kritines":[],"pastabos":[]}'})
+                 **{"LLM Juodraštis": lambda p: JD(p) + "\n<<<PASTABOS>>>\n- Reikia pagrindimo pirkimo specialistui.",
+                    "LLM Kokybės patikra (po juodraščio)": '{"kritines":[],"pastabos":[]}'})
+assert "Rengėjo pastabos" in ans and "Reikia pagrindimo pirkimo specialistui" in ans and "įrašyta maksimali Sutarties vertė – 15 000 Eur" in ans, ans
 assert "LLM Pokalbis" not in path and "Atsakymas: juodrastis" not in path and "HTTP Request (po juodraščio)" in path, path
 assert "sugeneruotas" in ans and "sharepoint.com" in ans and "Juodraštis parengtas ir išsaugotas" in ans and "rodyk juodraštį" in ans, ans
 assert "TECHNINĖ SPECIFIKACIJA" not in ans, "juodraščio tekstas pokalbyje nerodomas, kai prašyta Word"

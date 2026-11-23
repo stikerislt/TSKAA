@@ -1,6 +1,6 @@
 # „Viešųjų pirkimų AI agento“ (Dify) auditas
 
-> Eksportuota iš Claude audito dokumento 2026-11-23 (versija 75). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
+> Eksportuota iš Claude audito dokumento 2026-11-23 (versija 76). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
 
 Atvejis: Startuolių apžvalgos paslaugos · Nov 5, 2026 · @IT
 
@@ -331,6 +331,28 @@ Problema: nuoroda į Word atsirasdavo tik vienoje šakoje, bet iki jos buvo ketu
 **Patikra.** Simuliatoriuje perleistos visos naujos eigos: klausimas → „taip“ → nuoroda; „taip, bet…“; „generuok“ be kainodaros → raidė → nuoroda; patikros klaida po juodraščio; „rodyk juodraštį“. Visi testai praeina.
 
 **Nepatikrinta.** Paketo importas ir naujų šakų veikimas tikroje Dify aplinkoje, realaus modelio elgesys ir žingsnio trukmė su tikru Power Automate.
+
+### Dešimtoji peržiūra: pirmas tikras Word rezultatas su laida nr. 9 (laida nr. 10)
+
+Atvejis – programinės įrangos licencijų nuoma, 12 dalių, Word gautas iš karto atsakius „taip“. Perskaitytas visas gautas dokumentas (9 puslapiai) ir anksčiau sugeneruotas to paties pirkimo dokumentas, kuris, tikėtina, buvo įkeltas kaip pavyzdys. Nauja eiga suveikė: nuoroda gauta vienu žingsniu, formatavimas ir numeracija tvarkingi. Dokumente rastos keturios klaidos.
+
+| Klaida | Priežastis | Taisymas |
+| --- | --- | --- |
+| Vertė 9 000 Eur vietoje 90 000 | Vartotojas parašė „90 00“; analizės modelis tai suprato kaip 9 000, ir niekas neparodė vertės prieš generuojant | Netaisyklingai sugrupuotą skaičių kodas neįrašo, o paklausia, kuris variantas teisingas. Prieš Word klausimą kodas parodo pagrindinius duomenis (vertė, pirkimo būdas, kainodara, užsakymas, vieta, skaidymas). Šalia nuorodos parodoma į dokumentą įrašyta vertė |
+| 7 skyrius du kartus | Juodraščio modelis iš įkelto pavyzdžio nukopijavo visą aplinkosaugos pastraipą, kurią į Word jau įrašo šablonas. Dublikatų atpažinimas lygino tik pirmus 12 sakinio žodžių ir atmesdavo ilgas eilutes | Lyginamas visas sakinys: eilutė laikoma dublikatu, kai bent 75 % jos žodžių priklauso šablono sakiniams. Pridėtos ir pirminių šablonų formuluotės. Eilutė su vartotojo turiniu šalia šablono sakinio paliekama |
+| 3 skyriaus lentelė be dalių | Juodraštyje buvo dalių suvestinė ir atskira lentelė kiekvienai daliai. Visos eilutės sudėtos į vieną lentelę, bet dalių pavadinimai ir žymos po lentelėmis nukėliavo į kainodaros bloką be konteksto | Eilutė prieš lentelę tampa grupės eilute, trumpos eilutės tarp lentelių lieka lentelėje prie savo dalies. Promptas dabar prašo vienos lentelės su dalių eilutėmis, be suvestinės |
+| Nuorodos „3.2 papunktyje“, „3.2.4 papunktyje“ | Juodraščio 3.2.x papunkčiai Word dokumente tapo lentelės eilutėmis, o Word 3.2 punktas yra šablono sakinys apie įkainius | Tokios nuorodos nukreipiamos į 3.1 punktą (1 lentelę) visame dokumente |
+
+**Kiti pakeitimai**
+
+- Rengėjo pastabos (kas pažymėta ⚠️, kas pridėta savo iniciatyva) rodomos ir tada, kai Word generuojamas iš karto; anksčiau šiuo keliu jos dingdavo.
+- Pagrindimas, kodėl perkamas konkretus produktas, neberašomas į TS tekstą žymomis „\[PAGRĮSTI…\]“ – jis pateikiamas pastabose pirkimo specialistui.
+- Go Vilnius IT aplinkos sąrašas prompte liko tik kaip kontekstas: gautame dokumente modelis iš jo sukūrė reikalavimą, išvardijantį visas sistemas, įskaitant Doclogix.
+- Modeliui nurodyta neimti faktų iš pavyzdžio ar žinių bazės ir neperrašyti šablono sakinių. Gautame dokumente sutarties trukmė 6.1.1 punkte buvo 36 mėn., o lentelėje – „patikslinti 12 / 24 / 36“.
+
+**Patikra.** Atkurtas gauto dokumento juodraštis perleistas per pataisytą kodą ir tikrą Word šabloną: 7 skyrius vienas, vertė teisinga, dalių pavadinimai ir žymos lentelėje prie savo dalies, nuorodos rodo į 3.1. Kiekvienai klaidai pridėtas testas; visi testai praeina.
+
+**Nepatikrinta.** Prompto pakeitimų poveikis tikram modeliui: ar jis rašys vieną lentelę, ar nebekopijuos šablono sakinių ir faktų iš pavyzdžio. Kodo apsaugos veikia ir tuo atveju, jei modelis elgsis kaip anksčiau, išskyrus turinio dalykus: trukmės neatitikimą ir perteklinius reikalavimus kodas neatpažįsta.
 
 ## 2. Darbo eigos žemėlapis
 

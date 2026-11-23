@@ -2,7 +2,7 @@
 
 Go Vilnius Dify chatflow „Viešųjų pirkimų AI agentas v2“: pokalbiu surenka informaciją apie pirkimą, parengia techninės specifikacijos (TS) juodraštį ir per Power Automate sugeneruoja Word dokumentą pagal kainodaros šabloną.
 
-Dabartinė laida: **11-23 nr. 9** (`dist/`). Auditas ir pakeitimų istorija – [`docs/AUDITAS.md`](docs/AUDITAS.md).
+Dabartinė laida: **11-23 nr. 10** (`dist/`). Auditas ir pakeitimų istorija – [`docs/AUDITAS.md`](docs/AUDITAS.md).
 
 ## Kaip įdiegti
 
@@ -23,11 +23,13 @@ Dabartinė laida: **11-23 nr. 9** (`dist/`). Auditas ir pakeitimų istorija – 
 ## Kaip vartotojas gauna Word failą
 
 1. Agentas klausimais surenka informaciją apie pirkimą.
-2. Kai privalomos informacijos pakanka, agentas paklausia: „Informacijos turiu pakankamai. Ar norite pirminį juodraštį gauti Word formatu?“
+2. Kai privalomos informacijos pakanka, agentas parodo pagrindinius duomenis (vertė, pirkimo būdas, kainodara, užsakymas, vieta, skaidymas) ir paklausia: „Informacijos turiu pakankamai. Ar norite pirminį juodraštį gauti Word formatu?“
 3. **taip** – tame pačiame žingsnyje parengiamas juodraštis, sugeneruojamas Word ir pateikiama nuoroda į failą SharePoint'e. **ne** – juodraštis parodomas pokalbyje; Word gaunamas vėliau parašius `generuok`.
 4. `generuok` (arba `word`) bet kuriuo metu baigiasi Word nuoroda tame pačiame žingsnyje, net jei juodraščio dar nėra. Vienintelė išankstinė sąlyga – kainodaros būdas: jei jis nežinomas, agentas paklausia raidėmis a–d ir gavęs atsakymą iš karto sugeneruoja Word.
 
-Kokybės patikra Word generavimo nestabdo – jos pastabos pateikiamos šalia nuorodos.
+Kokybės patikra Word generavimo nestabdo – jos pastabos pateikiamos šalia nuorodos, kartu su į dokumentą įrašyta sutarties verte ir rengėjo pastabomis (kas pažymėta ⚠️, klausimai pirkimo specialistui).
+
+Neaiškiai užrašytos vertės (pvz. „90 00“) agentas neįrašo spėdamas – paklausia, kuris skaičius teisingas.
 
 ## Vartotojo komandos
 
@@ -57,7 +59,7 @@ Pakeitimai rašomi laisva forma.
 | `tpl/` | Word šablonų paruošimas: `originalai/` → `make.sh` → `out/`; `pa_sim.py` imituoja Power Automate |
 | `fixtures/pa_flow_definition.json` | Power Automate srauto apibrėžtis (testams) |
 | `dist/` | paskutinė pateikta laida (`.ifpkg` importui ir `.yml` peržiūrai) |
-| `docs/AUDITAS.md` | agento auditas: pradinė būklė, spragos, visos peržiūros ir laidų pakeitimai (iki nr. 9), atviri klausimai |
+| `docs/AUDITAS.md` | agento auditas: pradinė būklė, spragos, visos peržiūros ir laidų pakeitimai (iki nr. 10), atviri klausimai |
 
 ## Kaip surinkti ir patikrinti
 

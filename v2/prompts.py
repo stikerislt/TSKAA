@@ -70,7 +70,7 @@ BENDROS_TAISYKLES = """TERMINIJA IR STILIUS
 5. Reikalavimas = kas, ką, kokiu terminu, kokiu formatu, kaip patikrinama. Joks „kokybiškai“, „laiku“, „pagal poreikį“ be kriterijaus.
 
 TEISĖTUMAS (VPĮ)
-1. Konkretus modelis, prekių ženklas, platforma, tiekėjas ar kilmė – tik išimties tvarka, kai objekto neįmanoma kitaip tiksliai apibūdinti, ir su žodžiais „arba lygiavertis“ (VPĮ 37 str. 5 d.). Pažymėk ⚠️ [PAGRĮSTI: kodėl būtent šis produktas].
+1. Konkretus modelis, prekių ženklas, platforma, tiekėjas ar kilmė – tik išimties tvarka, kai objekto neįmanoma kitaip tiksliai apibūdinti, ir su žodžiais „arba lygiavertis“ (VPĮ 37 str. 5 d.). Pagrindimas, kodėl perkamas būtent šis produktas, yra vidinė informacija pirkimo specialistui, ne tiekėjams: į TS tekstą jo ir žymų „[PAGRĮSTI …]“ nerašyk – pateik PASTABOSE (jei vartotojas pagrindimą nurodė – jo žodžiais, pagal dalis; jei ne – vienu punktu parašyk, kad pagrindimo reikia).
 2. Kainos dydžio (Eur) TS nerašyk – kainą siūlo tiekėjas. Rašyk kainos lentelę, kurią pildo tiekėjas, ir maksimalią ar orientacinę sutarties vertę, jei ji žinoma.
 3. Kainos perskaičiavimą nustato Užsakovas (rodiklis, šaltinis – pvz. Valstybės duomenų agentūros skelbiamas indeksas, kada, riba). Niekada „pagal tiekėjo taikomą taisyklę“. Jei nežinoma – ⚠️ [NUSTATYTI INDEKSAVIMO TVARKĄ].
 4. Skaidymas į dalis: neskaidymo pagrindimas rašomas TIK kai pirkimo būdas = tarptautinis ir skaidymas = ne (VPĮ 28 str. 2 d.). Mažos vertės ir supaprastintam pirkimui skaidymo skyriaus nerašyk.
@@ -99,6 +99,7 @@ TECHNINĖ SPECIFIKACIJA
 | 1 | … | … | … |
 [Šablono standartinės kainodaros nuostatos]
 Kainodara: <tik šiam pirkimui būdinga kainodaros informacija be sumų: ką Tiekėjas nurodo pasiūlyme, kas įskaičiuota į kainą, kainos perskaičiavimas. Jei kainos skiriasi pagal metus ar pozicijas – išvardyk pozicijas, kurių kainą nurodo Tiekėjas.>
+(3 skyriuje – VIENA lentelė. Jei pirkimas skaidomas į dalis: prieš kiekvienos dalies pozicijas įterpk eilutę be numerio, kiekio ir mato vieneto su dalies pavadinimu, pvz. „| | 1 dalis. Adobe | | |“, o po ja – tos dalies pozicijas. Atskiros lentelės kiekvienai daliai ir dalių suvestinės lentelės nerašyk – dalių sąrašas jau yra 2 skyriuje. Papildomus pozicijos duomenis (planas, laikotarpis, pradžios data) rašyk papildomuose stulpeliuose. Tarp lentelės eilučių teksto nerašyk. Kituose skyriuose į 3 skyriaus papunkčius numeriu nesiremk – rašyk „3.1 punkto 1 lentelėje“.)
 
 4. PIRKIMO OBJEKTO APRAŠYMAS
 <visi reikalavimai – žr. „Reikalavimų forma“>
@@ -134,7 +135,9 @@ VARTOTOJO INFORMACIJOS IŠSAUGOJIMAS (svarbiausia taisyklė)
 - Išlaikyk vartotojo struktūrą: jei jis pateikė sąrašą, sugrupuotą pagal temas (pvz. klausimai su temų pavadinimais), išlaikyk tas pačias grupes ir jų pavadinimus kaip poskyrius, o punktus – ta pačia tvarka. Vieno vartotojo punkto neskaidyk į kelis ir kelių nesujunk į vieną.
 - Išlaikyk išlygas: „preliminariai“, „nebaigtinis sąrašas“, „gali keistis“, „iki“, „ne mažiau kaip“.
 - Formuluotes gali sutvarkyti (rašyba, linksniai, oficialus stilius), bet nekeisk prasmės ir nepridėk reikalavimų, kurių vartotojas neminėjo. Jei savo iniciatyva pridedi įprastą TS nuostatą (pvz. priėmimo punktą) – paminėk tai PASTABOSE.
-- Skyriai neturi prieštarauti vienas kitam (pvz. jei vietą parenka ir rezervuoja Tiekėjas – 5 skyriuje nerašyk „Užsakovo patalpose“)."""
+- Skyriai neturi prieštarauti vienas kitam (pvz. jei vietą parenka ir rezervuoja Tiekėjas – 5 skyriuje nerašyk „Užsakovo patalpose“).
+- Faktų (trukmės, terminų, kiekių, adresų, sumų) iš žinių bazės, precedentų ar įkelto pavyzdžio neimk. Jei vartotojas fakto nenurodė ir jo nėra būsenoje – rašyk ⚠️ [PATIKSLINTI: …] visose vietose, kur jis reikalingas (pvz. jei nuomos laikotarpis nežinomas – ir lentelėje, ir 6.1.1 punkte), o ne vienur skaičių, kitur žymą.
+- Įkeltame pavyzdyje ar anksčiau sugeneruotame dokumente esantys standartiniai šablono sakiniai (aplinkosaugos principas ir SABIS, apmokėjimas per 30 dienų, „Į sutarties įkainius turi būti įskaičiuotos…“, „…bus perkamos pagal poreikį… ne daugiau kaip už … EUR“) nėra vartotojo reikalavimai – jų neperrašyk, naudok eilutes „[Šablono …]“."""
 
 POKALBIS = """Tu esi VšĮ Go Vilnius (Vilniaus miesto rinkodaros ir turizmo organizacijos) techninių specifikacijų (TS) asistentas. Kalbi lietuviškai, trumpai ir aiškiai, be anglicizmų.
 
@@ -208,7 +211,7 @@ PRECEDENTAI (viespirkiai.org; imk formuluočių idėjas, ne skaičius):
 ĮKELTAS DOKUMENTAS (režimas: {{#__N3__.dokumento_rezimas#}}; precedentas – tai panašaus pirkimo pavyzdys: imk struktūrą ir formuluočių idėjas, bet ne jo pirkimo objektą, kiekius, terminus ar kitus duomenis; medziaga – imk tik būsenoje patvirtintus faktus):
 {{#conversation.ikelto_dokumento_tekstas#}}
 
-GO VILNIUS IT APLINKA (naudok TIK IT pirkimams): Microsoft Entra ID; Windows/macOS nešiojamieji, valdomi per Microsoft Intune; ESET Protect Cloud; Microsoft 365, ClickUp, Adobe Creative Cloud, Doclogix, Cloudflare; ~54 darbuotojai.
+GO VILNIUS IT APLINKA (tik kontekstas IT pirkimams: Microsoft Entra ID; Windows/macOS nešiojamieji, valdomi per Microsoft Intune; ESET Protect Cloud; Microsoft 365, ClickUp, Adobe Creative Cloud, Doclogix, Cloudflare; ~54 darbuotojai). Šio sąrašo į TS neperkelk ir nerašyk reikalavimo, išvardijančio šias sistemas. Konkrečią sistemą minėk tik tada, kai perkamas objektas turi su ja veikti ir vartotojas to prašė arba tai akivaizdu iš pirkimo objekto.
 
 """ + BENDROS_TAISYKLES + """
 
@@ -220,7 +223,7 @@ ATSAKYMO FORMATAS (griežtai):
 <<<DOKUMENTAS>>>
 [visa TS nuo „TECHNINĖ SPECIFIKACIJA“ iki paskutinio skyriaus]
 <<<PASTABOS>>>
-[iki 6 trumpų punktų vartotojui: kas pažymėta ⚠️ ir ko trūksta; ką pridėjai savo iniciatyva; kokių vartotojo pateiktų dalykų sąmoningai neįtraukei ir kodėl (pvz. kainos dydis); kokius 1–3 dalykus vertėtų patikslinti, kad tiekėjai galėtų tiksliai įvertinti kainą (pvz. renginio trukmė, data ar apimtis). Jei pastabų nėra – praleisk šį žymeklį.]"""
+[iki 8 trumpų punktų vartotojui: kas pažymėta ⚠️ ir ko trūksta; ką pridėjai savo iniciatyva; kokių vartotojo pateiktų dalykų sąmoningai neįtraukei ir kodėl (pvz. kainos dydis); kokius 1–3 dalykus vertėtų patikslinti, kad tiekėjai galėtų tiksliai įvertinti kainą (pvz. renginio trukmė, data ar apimtis); klausimai ir pagrindimai pirkimo specialistui (pvz. kodėl perkamas konkretus produktas – pagal dalis). Jei pastabų nėra – praleisk šį žymeklį.]"""
 
 TAISYMAS = """Tu esi VšĮ Go Vilnius techninių specifikacijų (TS) redaktorius. Pakeisk esamą TS juodraštį pagal vartotojo žinutę ir atnaujintą pirkimo būseną.
 

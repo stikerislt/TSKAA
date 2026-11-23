@@ -88,11 +88,18 @@ def _sablono(s):
     if len(z) < 5:
         return False
     zs = set(z)
+    # Eilutė laikoma šablono dublikatu, kai bent 75 % jos žodžių priklauso atpažintiems šablono sakiniams. Taip atpažįstama ir
+    # ilga eilutė iš kelių šablono sakinių (pvz. visa aplinkosaugos pastraipa), ir senesnė to paties sakinio formuluotė,
+    # o eilutė, kurioje šalia šablono sakinio yra vartotojo turinio, paliekama.
+    dengia = set()
     for fp in SABLONO_TEKSTAI:
         f = fp.split()
-        if len(f) >= 5 and sum(1 for w in f if w in zs) >= 0.8 * len(f) and len(z) <= 3 * len(f) + 12:
-            return True
-    return False
+        if len(f) < 5:
+            continue
+        pr = f[:12]
+        if sum(1 for w in f if w in zs) >= 0.8 * len(f) or (len(f) > 12 and sum(1 for w in pr if w in zs) >= 0.8 * len(pr)):
+            dengia.update(f)
+    return bool(dengia) and sum(1 for w in z if w in dengia) >= 0.75 * len(z)
 
 
 def _antraste(line):
@@ -283,6 +290,7 @@ def _ar_antraste(row):
 
 def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
     klaidos, pastabos, neperkelta = [], [], []
+    verte_info = ""
     # valdymo simboliai sugadintų Word XML
     juodrastis = re.sub("[\x00-\x08\x0b\x0c\x0e-\x1f\ue000-\uf8ff\ufffe\uffff]", "", juodrastis or "")
     meta = _json(raw)
@@ -406,9 +414,18 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
     # ---- 3. Objektas ir kiekiai + kainodara ----
     kiek_el = _elementai(sum([l for _, l in grupes.get("kiekiai", [])], []))
     prekes, kain = [], []
-    # kiekių lentelės: pirmoji visada; kitos – jei jų antraštė turi pavadinimą ir kiekį (pvz. atskira lentelė kiekvienai pirkimo daliai).
+    # kiekių lentelės: pirmoji visada; kitos – jei jų antraštė turi pavadinimą ir kiekį arba sutampa su pirmosios (pvz. atskira
+    # lentelė kiekvienai pirkimo daliai). Visos jos sujungiamos į vieną Word lentelę:
+    #  - eilutė prieš pat lentelę (dalies pavadinimas) tampa grupės eilute be numerio;
+    #  - trumpos eilutės tarp lentelių (pvz. pastaba prie dalies) – pastabos eilute toje pačioje vietoje, kad neprarastų konteksto.
     # Kitokia lentelė (pvz. įkainių, kurią pildo Tiekėjas) Word šablone vietos neturi ir perkeliama eilutėmis į kainodaros bloką.
-    kiekiu_idx, etiketes, pirma_ant = [], set(), None
+    def _ne_etikete(t):
+        a_ = _ascii(t)
+        return bool(re.match(r"^(\d+\s+)?lentele\.?$", a_) or re.match(r"^(perkam|pirkimo objekta sudaro)", a_)
+                    or re.match(r"^kainodara\s*:", a_) or _sablono(t) or len(t) > 220
+                    or not re.sub(r"⚠️?\s*\[[^\]]*\]", "", t).strip(" .:;–-"))
+
+    kiekiu_idx, etiketes, pastabu_idx, pirma_ant = [], set(), set(), None
     for i, e in enumerate(kiek_el):
         if "tbl" in e and e["tbl"]:
             ant0 = e["tbl"][0] if _ar_antraste(e["tbl"][0]) else None
@@ -418,15 +435,31 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
             if (not kiekiu_idx or ("pav" in ix0 and "kiek" in ix0)
                     or (ant0 and pirma_ant and [_ascii(x) for x in ant0] == pirma_ant)):
                 kiekiu_idx.append(i)
-                pr = kiek_el[i - 1] if i > 0 else None
-                if pr and "t" in pr and (pr["t"].rstrip().endswith(":") or re.match(r"^\d+\s*dal", _ascii(pr["t"]))) \
-                        and not re.match(r"^(perkam|pirkimo objekta sudaro)", _ascii(pr["t"])) and not _sablono(pr["t"]):
-                    etiketes.add(i - 1)
-    if len(kiekiu_idx) < 2:
-        etiketes = set()  # viena lentelė – grupių eilučių nereikia
+    if len(kiekiu_idx) >= 2:
+        for i in kiekiu_idx:
+            if i > 0 and "t" in kiek_el[i - 1] and not _ne_etikete(kiek_el[i - 1]["t"]):
+                etiketes.add(i - 1)
+        for i in range(kiekiu_idx[0] + 1, kiekiu_idx[-1]):
+            e = kiek_el[i]
+            if ("t" in e and i not in etiketes and len(e["t"]) <= 400
+                    and not _sablono(e["t"]) and not re.match(r"^(kainodara\s*:|(\d+\s+)?lentele\.?$)", _ascii(e["t"]))):
+                pastabu_idx.add(i)
+        # žymos (⚠️ [...]) iškart po paskutinės lentelės priklauso jos daliai
+        i = kiekiu_idx[-1] + 1
+        while i < len(kiek_el) and "t" in kiek_el[i] and not re.sub(r"⚠️?\s*\[[^\]]*\]", "", kiek_el[i]["t"]).strip(" .:;–-") \
+                and not _sablono(kiek_el[i]["t"]):
+            pastabu_idx.add(i)
+            i += 1
+    # nuorodos į juodraščio 3 skyriaus papunkčius, kurie Word dokumente tapo 1 lentelės eilutėmis, nukreipiamos į 3.1 punktą
+    for i in sorted(etiketes | pastabu_idx):
+        sen = kiek_el[i].get("sen") or ""
+        dal = sen.split(".")
+        for n in range(len(dal), 1, -1):
+            zem.setdefault(".".join(dal[:n]), "3.1")
     for i, e in enumerate(kiek_el):
-        if i in etiketes:
-            prekes.append({"prek_eil": " ", "prek_pavadinimas": e["t"].rstrip().rstrip(":"), "prek_kiekis": " ", "prek_matas": " "})
+        if i in etiketes or i in pastabu_idx:
+            prekes.append({"prek_eil": " ", "prek_pavadinimas": e["t"].rstrip().rstrip(":"),
+                           "prek_kiekis": " ", "prek_matas": " "})
             continue
         if "tbl" in e:
             rows = e["tbl"]
@@ -456,6 +489,13 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
                         kitos.append((h + ": " + c) if h else c)
                     if kitos:
                         pv = pv + " (" + "; ".join(kitos) + ")"
+                    kk = (r[ik] if 0 <= ik < len(r) else "").strip(" –-")
+                    mm = (r[im] if 0 <= im < len(r) else "").strip(" –-")
+                    nn = (r[ix["nr"]] if "nr" in ix and ix["nr"] < len(r) else (r[0] if "nr" not in ix and len(r) >= 3 and re.match(r"^\d+\.?$", r[0]) else "x"))
+                    if not kk and not mm and not kitos and not nn.strip(" .–-"):
+                        # eilutė be numerio, kiekio ir mato – grupės (pvz. pirkimo dalies) antraštė toje pačioje lentelėje
+                        prekes.append({"prek_eil": " ", "prek_pavadinimas": pv, "prek_kiekis": " ", "prek_matas": " "})
+                        continue
                     prekes.append({"prek_eil": str(sum(1 for x in prekes if x["prek_eil"].strip()) + 1) + ".", "prek_pavadinimas": pv,
                                    "prek_kiekis": (r[ik] if 0 <= ik < len(r) else "") or " ",
                                    "prek_matas": (r[im] if 0 <= im < len(r) else "") or " "})
@@ -494,6 +534,10 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
     desimt = _eur(sv * 0.1) if sv else "___"
     if not sv and kt in ("fiksuoto_ikainio", "kintamo_ikainio", "islaidu_atlyginimo", "misri"):
         pastabos.append("Nenurodyta maksimali sutarties vertė – Word dokumente jos vietoje palikta „___“.")
+    elif sv and kt in ("fiksuoto_ikainio", "kintamo_ikainio", "islaidu_atlyginimo", "misri"):
+        # vertė į dokumentą įrašoma kodu iš pokalbio duomenų – parodoma šalia nuorodos, kad rašybos klaida būtų pastebėta iš karto
+        verte_info = ("Į dokumentą įrašyta maksimali Sutarties vertė – " + _eur(sv) + " Eur be PVM (10 proc. – " + _eur(sv * 0.1) +
+                      " Eur). Jei ji neteisinga, parašykite teisingą vertę ir vėl „generuok“.")
 
     # ---- 4. Aprašymas: pastraipos ir (jei juodraštyje yra) reikalavimų lentelė ----
     req, sekc_kiek = [], sum(1 for e in apr if "tbl" in e)
@@ -660,7 +704,7 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
         "prekiu_eilutes": prekes,
         "sutarties_verte": verte, "desimties_procentu_verte": desimt,
         "subtiekeju_blokas": _t(meta, "subtiekeju_blokas"),
-        "kainodara_blokas": kainodara,
+        "kainodara_blokas": _nuorodos(kainodara, zem),
         "bendrieji_reikalavimai": "\n".join(bendrieji),
         "reikalavimu_eilutes": req,
         "vykdymo_vieta": vieta,
@@ -677,6 +721,8 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
         json_final = "{}"
 
     pastabu_txt = ""
+    if verte_info and not klaidos:
+        pastabos.insert(0, verte_info)
     if pastabos:
         pastabu_txt += "ℹ️ " + "\nℹ️ ".join(pastabos)
     if neperkelta:

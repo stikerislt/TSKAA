@@ -197,7 +197,7 @@ for key, rez, src in (("jd", "juodrastis", "juodrastis"), ("t", "taisyti", "tais
          [var([N[src], "text"], "tekstas"),
           var(["conversation", "ikelto_dokumento_tekstas" if key == "a" else "juodrastis"], "senas"),
           var([START, "sys.query"], "q"), var([S, "word_truksta"], "word_truksta"), var([S, "jd_ivadas"], "ivadas")],
-         outs(juodrastis="string", rodyti="string", patvirtinta="boolean"))
+         outs(juodrastis="string", rodyti="string", patvirtinta="boolean", pastabos="string"))
     assign(N["as_" + key], "Išsaugoti juodraštį: " + rez,
            [("juodrastis", [N["isk_" + key], "juodrastis"]), ("patvirtinta", [N["isk_" + key], "patvirtinta"])])
     answer(N["ans_" + key], "Atsakymas: " + rez, "{{#%s.rodyti#}}" % N["isk_" + key])
@@ -346,7 +346,7 @@ _PAS_NAUJA = ("Prieš tai paklaus, ar juodraštį norite gauti iš karto Word fo
 _pas = wf["features"]["opening_statement"]
 assert _pas.count(_PAS_SENA) == 1, "pasisveikinimo tekstas pasikeitė – patikrinkite 3 žingsnį"
 wf["features"]["opening_statement"] = _pas.replace(_PAS_SENA, _PAS_NAUJA)
-LAIDA = "11-23 nr. 9"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
+LAIDA = "11-23 nr. 10"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
 d["app"]["name"] = "Viešųjų pirkimų AI agentas v2 (" + LAIDA + ")"
 d["app"]["description"] = "Laida " + LAIDA + ". Kai informacijos pakanka, agentas klausia, ar juodraštį pateikti Word formatu; „generuok“ / „word“ visada baigiasi Word nuoroda tame pačiame žingsnyje."
 if "site" in d:
@@ -498,10 +498,10 @@ _gn2[_KOP[VALID_ERR]]["data"]["answer"] = (
     "Parašykite atsakymą laisva forma – juodraštį papildysiu, tada vėl parašykite **generuok**.\n\n---\n\n{{#%s.rodyti#}}"
     % (_KOP[VALID], N["isk_jd"]))
 _gn2[_KOP[FINAL]]["data"]["answer"] = (
-    "{{#%s.user_message#}}\n\n{{#%s.pastabos#}}\n\n{{#%s.pastabos#}}\n\n"
+    "{{#%s.user_message#}}\n\n{{#%s.pastabos#}}\n\n{{#%s.pastabos#}}\n\n{{#%s.pastabos#}}\n\n"
     "Juodraštis parengtas ir išsaugotas. Norėdami ką nors pakeisti – parašykite pataisymą ir vėl **generuok**. "
     "Juodraščio tekstą pokalbyje parodysiu parašius **rodyk juodraštį**. Kitam pirkimui – **naujas pirkimas**."
-    % (_KOP[PARSE], _KOP[VALID], _KOP[N["patikra_kod"]]))
+    % (_KOP[PARSE], _KOP[VALID], _KOP[N["patikra_kod"]], N["isk_jd"]))
 for _e in list(g_edges):
     if _e["source"] in _KOP and _e["target"] in _KOP:
         _k = _kopija(_e)
