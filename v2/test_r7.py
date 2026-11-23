@@ -44,20 +44,23 @@ def S(q, an="kita", st=None, jd="", atn=None):
                failas_neperskaitytas=False, vartotojo_tekstai="", **ENV)
 
 
-# ---------- 1. Word prašymai be juodraščio: visada juodraštis, ne pokalbis ----------
+# ---------- 1. Word prašymai: visada baigiasi Word failu tame pačiame žingsnyje (arba kodo klausimu apie kainodarą) ----------
 for q in ("generuok", "word", "Word", "word formatu", "į word", "noriu word failo", "duok wordą", "docx", "WORD dokumentą"):
     for an in ("kita", "informacija", "generuoti", "klausimas"):
-        for st, kain in ((PILNA, False), (BE_KAIN, True)):
-            r = S(q, an, st)
-            check(r["veiksmas"] == "juodrastis", "„%s“ (%s, be kainodaros=%s) be juodraščio -> juodrastis, gauta %s" % (q, an, kain, r["veiksmas"]))
-            check(bool(r["word_truksta"]) == kain, "„%s“: kainodaros klausimas tik kai jos nėra" % q)
-            if kain:
-                check(json.loads(r["busena_nauja"]).get("_klausta") == "kainodara_tipas", "„%s“: pažymėta, kad klausta kainodaros" % q)
+        r = S(q, an, PILNA)
+        check(r["veiksmas"] == "juodrastis" and r["testi_word"] == "taip" and not r["jd_ivadas"] and not r["word_truksta"],
+              "„%s“ (%s) be juodraščio -> juodraštis ir Word iš karto, gauta %s/%s" % (q, an, r["veiksmas"], r["testi_word"]))
+        for jd in ("", "TECHNINĖ SPECIFIKACIJA ..."):
+            r = S(q, an, BE_KAIN, jd=jd)
+            b = json.loads(r["busena_nauja"])
+            check(r["veiksmas"] == "klausti" and r["kodo_atsakymas"].startswith("Word failui dar reikia kainodaros būdo")
+                  and "d. Išlaidų atlyginimas" in r["kodo_atsakymas"] and b.get("_klausta") == "kainodara_tipas" and b.get("_nori_word") is True
+                  and r["testi_word"] == "ne", "„%s“ (%s, juodraštis=%s) be kainodaros -> kodo klausimas raidėmis, gauta %s" % (q, an, bool(jd), r["veiksmas"]))
 # su juodraščiu – Word generavimas (anksčiau „word“ su analize „informacija“ perrašydavo juodraštį)
 for q in ("word", "word formatu", "noriu word failo", "docx"):
     for an in ("kita", "informacija", "taisyti"):
         r = S(q, an, jd="TECHNINĖ SPECIFIKACIJA ...")
-        check(r["veiksmas"] == "generuoti", "„%s“ (%s) su juodraščiu -> generuoti, gauta %s" % (q, an, r["veiksmas"]))
+        check(r["veiksmas"] == "generuoti" and r["testi_word"] == "ne", "„%s“ (%s) su juodraščiu -> generuoti, gauta %s" % (q, an, r["veiksmas"]))
 # ne komandos: klausimas, neigimas, ilgas sakinys apie formatą
 for q, an, lauk in [("ar galima word?", "klausimas", "pokalbis"), ("ne word, dar palauk", "kita", "pokalbis"),
                     ("Rezultatai pateikiami Word formatu ir santrauka PPT formatu.", "informacija", "taisyti")]:
@@ -73,6 +76,12 @@ for q in ("Word ir PDF", "ataskaita Word formatu", "word, excel", "pdf ir word",
 # nežinoma, ką perka – pokalbis (paklausti)
 r = S("word", "generuoti", {})
 check(r["veiksmas"] == "pokalbis" and "ką perka" in r["pastabos"], "Word be pirkimo objekto -> pokalbis su pastaba")
+# įkelta ankstesnė TS atnaujinimui: pirmiausia siūlomi pakeitimai, su paaiškinimu
+r = spr(raw='{"ketinimas":"kita"}', busena_json=json.dumps(dict(PILNA, dokumento_rezimas="atnaujinti"), ensure_ascii=False), juodrastis_yra="ne",
+        naujas_dokumentas=False, dokumentas="SENA TS", juodrastis="", q="generuok", patvirtinta=False, search_done=True, paieskos="",
+        failas_neperskaitytas=False, vartotojo_tekstai="", **ENV)
+check(r["veiksmas"] == "atnaujinti" and r["jd_ivadas"].startswith("ℹ️ Word failą generuosiu iš atnaujintos") and r["testi_word"] == "ne",
+      "„generuok“ su atnaujinama TS -> pakeitimų peržiūra su paaiškinimu")
 
 # ---------- 2. „rašyk / parenk juodraštį“ atpažįstama kodu ----------
 for q in ("rašyk juodraštį", "parenk juodrašti", "paruosk TS", "parašyk specifikaciją", "rasyk juodrasti prasau", "parenkite juodraštį",
@@ -100,30 +109,70 @@ for q, kt in (("a", "fiksuoto_ikainio"), ("b.", "fiksuotos_kainos"), (" C ", "ki
 r = S("a", "kita", BE_KAIN, jd="TECHNINĖ SPECIFIKACIJA ...")
 check("kainodara_tipas" not in json.loads(r["busena_nauja"]), "raidė be užduoto klausimo kainodaros nenustato")
 
-# ---------- 4. Pranešto atvejo eiga (licencijos, 12 dalių) ----------
+# ---------- 4. Pranešto atvejo eiga (licencijos, 12 dalių): „generuok“ nebegrąžina teksto ----------
 b0 = {"pirkimo_objektas": "programinės įrangos licencijų nuoma, 12 dalių", "pirkimo_rusis": "paslaugos", "uzsakymo_modelis": "vienkartinis",
       "vykdymo_vieta_tipas": "nuotolinis", "rezultato_reikalavimai": "licencijos aktyvuotos", "skaidymas_i_dalis": "taip"}
 r1 = S("90 000 eur be PVM.", "informacija", b0, atn={"pirkimo_verte_eur": "90000"})
 r2 = S("c\n3\na", "informacija", json.loads(r1["busena_nauja"]), atn={"sutarties_trukme": "36 mėn."})
-check(r2["veiksmas"] == "pokalbis" and "kainodaros būdas" in r2["truksta_zmogui"], "trūksta kainodaros – pokalbis, žinoma, ko trūksta")
+check(r2["veiksmas"] == "pokalbis" and "kainodaros būdas" in r2["truksta_zmogui"] and not r2["word_klausimas"], "trūksta kainodaros – pokalbis, žinoma, ko trūksta")
 r3 = S("generuok", "generuoti", json.loads(r2["busena_nauja"]))
-check(r3["veiksmas"] == "juodrastis" and r3["word_truksta"].startswith("Word failui dar reikia kainodaros"), "„generuok“ -> juodraštis + kainodaros klausimas")
-check(r3["jd_ivadas"].startswith("ℹ️ Word failas kuriamas iš juodraščio") and "**generuok**" in r3["jd_ivadas"], "paaiškinama, kodėl vietoje Word rodomas juodraštis")
-check(S("word", "kita", PILNA)["jd_ivadas"] and not S("rašyk juodraštį", "kita", PILNA)["jd_ivadas"]
-      and not S("word", "kita", PILNA, jd="JD")["jd_ivadas"] and not S("pakeisk 5.1 punktą", "taisyti", PILNA, jd="JD")["jd_ivadas"],
-      "paaiškinimas tik kai prašyta Word, o juodraščio nebuvo")
-x = isk_jd(tekstas="<<<DOKUMENTAS>>>\nTECHNINĖ SPECIFIKACIJA\n1. SĄVOKOS\n1.1. Užsakovas – VšĮ Go Vilnius.", senas="", q="generuok",
-           word_truksta=r3["word_truksta"], ivadas=r3["jd_ivadas"])
-check(x["rodyti"].startswith("ℹ️ Word failas kuriamas iš juodraščio") and x["rodyti"].index("TECHNINĖ") > x["rodyti"].index("ℹ️")
-      and not x["juodrastis"].startswith("ℹ️"), "paaiškinimas atsakymo pradžioje, į išsaugotą juodraštį nepatenka")
+check(r3["veiksmas"] == "klausti" and "a. Fiksuoti įkainiai" in r3["kodo_atsakymas"], "„generuok“ be kainodaros -> kodo klausimas, ne pokalbio tekstas")
+r4 = S("a", "kita", json.loads(r3["busena_nauja"]))
+b4 = json.loads(r4["busena_nauja"])
+check(b4.get("kainodara_tipas") == "fiksuoto_ikainio" and r4["veiksmas"] == "juodrastis" and r4["testi_word"] == "taip" and "_nori_word" not in b4,
+      "„a“ -> juodraštis ir Word tame pačiame žingsnyje, gauta %s/%s" % (r4["veiksmas"], r4["testi_word"]))
+r4b = S("fiksuoti įkainiai", "informacija", json.loads(r3["busena_nauja"]), atn={"kainodara_tipas": "fiksuoto_ikainio"})
+check(r4b["veiksmas"] == "juodrastis" and r4b["testi_word"] == "taip", "atsakymas žodžiais (per analizę) -> taip pat Word")
+r4c = S("o kas yra fiksuotas įkainis?", "klausimas", json.loads(r3["busena_nauja"]))
+check(r4c["veiksmas"] == "pokalbis" and r4c["testi_word"] == "ne", "klausimas vietoje atsakymo -> pokalbis")
+r5 = S("word", "informacija", b4, jd="TECHNINĖ SPECIFIKACIJA ...")
+check(r5["veiksmas"] == "generuoti" and not r5["word_truksta"], "vėliau „word“ su juodraščiu -> Word generavimas")
+# juodraštis pokalbyje be kainodaros („rašyk juodraštį“): pabaigoje kainodaros klausimas, atsakymas raide pataiso juodraštį
+r6 = S("rašyk juodraštį", "kita", json.loads(r2["busena_nauja"]))
+check(r6["veiksmas"] == "juodrastis" and r6["testi_word"] == "ne" and r6["word_truksta"].startswith("Word failui dar reikia kainodaros"),
+      "„rašyk juodraštį“ -> juodraštis pokalbyje + kainodaros klausimas")
+x = isk_jd(tekstas="<<<DOKUMENTAS>>>\nTECHNINĖ SPECIFIKACIJA\n1. SĄVOKOS\n1.1. Užsakovas – VšĮ Go Vilnius.", senas="", q="rašyk juodraštį",
+           word_truksta=r6["word_truksta"], ivadas="")
 check(x["juodrastis"].startswith("TECHNINĖ") and "a. Fiksuoti įkainiai" in x["rodyti"] and "d. Išlaidų atlyginimas" in x["rodyti"]
       and "**tvirtinu**" not in x["rodyti"] and "**generuok**" in x["rodyti"], "juodraščio pabaigoje – kainodaros klausimas raidėmis")
-r4 = S("a", "kita", json.loads(r3["busena_nauja"]), jd=x["juodrastis"])
-check(json.loads(r4["busena_nauja"]).get("kainodara_tipas") == "fiksuoto_ikainio" and r4["veiksmas"] == "taisyti", "„a“ -> fiksuoti įkainiai")
-r5 = S("word", "informacija", json.loads(r4["busena_nauja"]), jd=x["juodrastis"])
-check(r5["veiksmas"] == "generuoti" and not r5["word_truksta"], "„word“ -> Word generavimas")
-x2 = isk_jd(tekstas="TECHNINĖ SPECIFIKACIJA\n1. SĄVOKOS", senas="", q="", word_truksta="")
-check("**tvirtinu**" in x2["rodyti"] and "kainodaros būdo" not in x2["rodyti"], "įprasta pabaiga, kai kainodara žinoma")
+r7 = S("a", "kita", json.loads(r6["busena_nauja"]), jd=x["juodrastis"])
+check(json.loads(r7["busena_nauja"]).get("kainodara_tipas") == "fiksuoto_ikainio" and r7["veiksmas"] == "taisyti", "„a“ po juodraščio -> pataisomas juodraštis")
+x2 = isk_jd(tekstas="TECHNINĖ SPECIFIKACIJA\n1. SĄVOKOS", senas="", q="", word_truksta="", ivadas="ℹ️ Paaiškinimas.")
+check("**tvirtinu**" in x2["rodyti"] and "kainodaros būdo" not in x2["rodyti"] and x2["rodyti"].startswith("ℹ️ Paaiškinimas.")
+      and not x2["juodrastis"].startswith("ℹ️"), "įprasta pabaiga; įvadas rodomas, bet į juodraštį nepatenka")
+
+# ---------- 4a. Kai informacijos pakanka: kodas klausia, ar juodraštį pateikti Word formatu ----------
+k1 = S("PPTX ir PDF formatu", "informacija", {k: v for k, v in PILNA.items() if k != "rezultato_reikalavimai"}, atn={"rezultato_reikalavimai": "PPTX ir PDF"})
+bk = json.loads(k1["busena_nauja"])
+check(k1["veiksmas"] == "pokalbis" and k1["siulyti_numatytuosius"] == "taip" and k1["word_klausimas"].startswith("**Informacijos turiu pakankamai.**")
+      and "„taip, bet trukmė" in k1["word_klausimas"] and bk.get("_klausta") == "word", "informacijos pakanka -> standartinės sąlygos + Word klausimas")
+for q, an, veiksmas, testi in [("taip", "kita", "juodrastis", "taip"), ("Taip.", "informacija", "juodrastis", "taip"), ("tinka", "patvirtinti", "juodrastis", "taip"),
+                               ("gerai", "kita", "juodrastis", "taip"), ("tvirtinu", "patvirtinti", "juodrastis", "taip"), ("noriu", "kita", "juodrastis", "taip"),
+                               ("taip, bet trukmė 24 mėn.", "informacija", "juodrastis", "taip"), ("word", "kita", "juodrastis", "taip"),
+                               ("ne", "kita", "juodrastis", "ne"), ("ne, parodyk čia", "kita", "juodrastis", "ne"), ("čia", "kita", "juodrastis", "ne"),
+                               ("rašyk juodraštį", "kita", "juodrastis", "ne"),
+                               ("noriu pakeisti trukmę į 24 mėn.", "informacija", "pokalbis", "ne"), ("gerai, o kiek tai kainuos?", "klausimas", "pokalbis", "ne"),
+                               ("ne, dar noriu papildyti reikalavimus dėl ataskaitos formato", "informacija", "pokalbis", "ne"),
+                               ("avansas 20 proc.", "informacija", "pokalbis", "ne")]:
+    r = S(q, an, bk)
+    check(r["veiksmas"] == veiksmas and r["testi_word"] == testi, "po Word klausimo „%s“ -> %s/%s, gauta %s/%s" % (q, veiksmas, testi, r["veiksmas"], r["testi_word"]))
+    if veiksmas == "pokalbis":
+        check(r["word_klausimas"].startswith("**Informacijos turiu pakankamai.**") and "„taip, bet trukmė" not in r["word_klausimas"]
+              and json.loads(r["busena_nauja"]).get("_klausta") == "word", "„%s“: klausimas pakartojamas, juodraštis savaime nerašomas" % q)
+r = S("taip", "kita", {k: v for k, v in bk.items() if k != "_klausta"})
+check(r["veiksmas"] == "pokalbis" and r["word_klausimas"], "„taip“ be užduoto klausimo nėra komanda")
+r = S("taip", "kita", dict(BE_KAIN, _klausta="word"))
+check(r["veiksmas"] == "klausti", "„taip“, bet nėra kainodaros -> pirma kodo klausimas")
+check(not S("kas yra fiksuotas įkainis?", "klausimas", PILNA, jd="JD")["word_klausimas"] and not S("x", "informacija", BE_KAIN)["word_klausimas"],
+      "Word klausimo nėra, kai juodraštis jau yra arba dar trūksta informacijos")
+# „rodyk juodraštį“ – išsaugotas juodraštis parodomas kodu
+for q in ("rodyk juodraštį", "parodyk TS", "rodyk juodrasti cia", "pateik juodraštį", "rašyk juodraštį", "parodyk visą juodraštį"):
+    r = S(q, "kita", PILNA, jd="TECHNINĖ SPECIFIKACIJA ...")
+    check(r["veiksmas"] == "rodyti" and r["juodrastis_out"].startswith("TECHNINĖ"), "„%s“ su juodraščiu -> rodyti, gauta %s" % (q, r["veiksmas"]))
+r = S("rodyk juodraštį", "kita", BE_KAIN)
+check(r["veiksmas"] == "juodrastis" and r["testi_word"] == "ne", "„rodyk juodraštį“ be juodraščio -> parengiamas pokalbyje")
+r = S("parodyk 5 skyrių", "klausimas", PILNA, jd="JD")
+check(r["veiksmas"] == "pokalbis", "„parodyk 5 skyrių“ – ne visa komanda, atsako pokalbio modelis")
 
 # ---------- 5. Pokalbio filtras ----------
 TS = ("TECHNINĖ SPECIFIKACIJA\n\n1. Sąvokos ir sutrumpinimai\nUžsakovas – VšĮ Go Vilnius.\n\n2. Pirkimo objektas\n" + "Licencijų nuoma. " * 60 +
@@ -166,6 +215,16 @@ v = valyti(tekstas="Pakeitimas įrašytas. Word failui parašykite „generuok�
 check("„generuok“" in v["tekstas"], "su juodraščiu nuoroda į „generuok“ paliekama")
 v = valyti(tekstas="Rezultatai pateikiami Word formatu – tai įrašysiu į 4 skyrių.", priminti="ne", leisti="taip", turi_jd="ne", truksta="")
 check("Word formatu" in v["tekstas"], "paminėtas Word formatas (ne komanda) nepašalinamas")
+
+# Word klausimas pridedamas kodu po pokalbio atsakymo
+WK = "**Informacijos turiu pakankamai.** Ar norite pirminį juodraštį gauti Word formatu?"
+v = valyti(tekstas="Siūlomos standartinės sąlygos (patvirtinkite arba pakeiskite):\n1) …", priminti="ne", leisti="taip", turi_jd="ne", truksta="", word_klausimas=WK)
+check(v["tekstas"].startswith("Siūlomos standartinės") and v["tekstas"].endswith("---\n" + WK), "Word klausimas atsakymo pabaigoje")
+v = valyti(tekstas=TS, priminti="ne", leisti="taip", turi_jd="ne", truksta="", word_klausimas=WK)
+check(v["tekstas"].startswith("Techninės specifikacijos tekstą rengiu kaip juodraštį") and v["tekstas"].endswith(WK) and "1. Sąvokos" not in v["tekstas"],
+      "TS tekstas pokalbyje + Word klausimas: tekstas pakeičiamas, klausimas lieka")
+v = valyti(tekstas="Atsakymas.", priminti="ne", leisti="taip", turi_jd="taip", truksta="", word_klausimas="")
+check(v["tekstas"] == "Atsakymas.", "be Word klausimo nieko nepridedama")
 
 # ---------- 6. Validate: kelios kiekių lentelės, papildomi stulpeliai, kainodaros klaida ----------
 JD = """TECHNINĖ SPECIFIKACIJA

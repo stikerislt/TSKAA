@@ -94,6 +94,13 @@ KAIN_RAIDES = {
 KAIN_PAVADINIMAI = {v[0]: v[1].split(" – ")[0].lower() for v in KAIN_RAIDES.values()}
 KAIN_KLAUSIMAS = ("Word failui dar reikia kainodaros būdo – parašykite vieną raidę:\n"
                   + "\n".join(r + ". " + v[1] for r, v in KAIN_RAIDES.items()))
+KAIN_KLAUSIMAS_WORD = ("Word failui dar reikia kainodaros būdo – pagal jį parenkamas Word šablonas. Parašykite vieną raidę:\n"
+                       + "\n".join(r + ". " + v[1] for r, v in KAIN_RAIDES.items())
+                       + "\n\nGavęs atsakymą, iš karto sugeneruosiu Word failą ir pateiksiu nuorodą.")
+WORD_KLAUSIMAS = ("**Informacijos turiu pakankamai.** Ar norite pirminį juodraštį gauti Word formatu?\n"
+                  "- **taip** – parengsiu juodraštį ir iš karto pateiksiu nuorodą į Word failą;\n"
+                  "- **ne** – juodraštį parodysiu čia, pokalbyje, o Word failą gausite vėliau parašę „generuok“.")
+WORD_KLAUSIMAS_SALYGOS = "\n\nJei siūlomas sąlygas norite pakeisti – parašykite pakeitimus kartu su atsakymu (pvz. „taip, bet trukmė 24 mėn.“)."
 KETINIMAI = ["informacija", "klausimas", "rasyti_juodrasti", "taisyti", "patvirtinti", "generuoti",
              "naujas_pirkimas", "kita"]
 
@@ -200,14 +207,20 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
     jd_objektas = [x in JD_ZODZIAI or (len(x) >= 7 and _panasu(x, ("juodrasti", "specifikacija"), 2)) for x in w]
     kom_jd = (not klausimas and not neigimas and 2 <= len(w) <= 8 and any(jd_veiksmas[:3]) and any(jd_objektas)
               and all(v or o or x in JD_TARPAI for v, o, x in zip(jd_veiksmas, jd_objektas, w)))
+    # „rodyk juodraštį“ – parodyti išsaugotą juodraštį pokalbyje (pvz. po to, kai Word gautas nematant teksto)
+    RODYK = ("rodyk", "parodyk", "rodykite", "parodykite", "pateik", "pateikite", "atsiusk", "atsiuskite", "ikelk")
+    RODYK_KA = ("juodrasti", "juodrastis", "ts", "teksta", "tekstas", "specifikacija", "specifikacijos")
+    RODYK_TARPAI = ("cia", "pokalbyje", "visa", "pilna", "man", "prasau", "dabartini", "dabar", "technine", "technines", "juodrascio")
+    kom_rodyti = (not klausimas and not neigimas and 2 <= len(w) <= 5 and w[0] in RODYK and any(x in RODYK_KA for x in w)
+                  and all(x in RODYK or x in RODYK_KA or x in RODYK_TARPAI for x in w))
     if kom_gen or kom_word:
         ketinimas = "generuoti"
     elif kom_tv and juodrastis_yra == "taip":
         ketinimas = "patvirtinti"
     elif komanda_naujas:
         ketinimas = "naujas_pirkimas"
-    elif kom_jd:
-        ketinimas = "rasyti_juodrasti"
+    elif kom_jd or kom_rodyti:
+        ketinimas = "rasyti_juodrasti"  # jei juodraštis jau yra – jis parodomas (žr. veiksmą „rodyti“)
     elif ketinimas in ("generuoti", "patvirtinti") and (neigimas or (klausimas and any(
             x in ("kaip", "ar", "kada", "kodel", "kas", "kur", "kiek", "galima", "galiu") for x in w))):
         ketinimas = "klausimas"  # „dar netvirtinu“, „ne, negeneruok“, „kaip generuoti?“
@@ -228,6 +241,22 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
          or (str(k).startswith("_") and isinstance(v, (str, bool, int, dict)))}
     # atsakymas raide į kodo užduotą klausimą apie kainodarą („a“ … „d“) – suprantamas be analizės modelio
     klaustas = b.pop("_klausta", "")
+    nori_word_buvo = bool(b.pop("_nori_word", False))  # praeitame žingsnyje prašyta Word, bet pirma reikėjo kainodaros
+    # atsakymas į kodo užduotą klausimą „ar juodraštį pateikti Word formatu?“ – suprantamas be analizės modelio
+    word_atsakymas = ""
+    if klaustas == "word" and w and not klausimas and juodrastis_yra != "taip" and not (kom_gen or kom_word or kom_jd or komanda_naujas):
+        TAIP = ("taip", "jo", "aha", "gerai", "ok", "okay", "tinka", "yes", "tvirtinu", "patvirtinu", "sutinku")
+        TAIP_TRUMPAI = ("noriu", "norim", "norime", "zinoma", "butinai", "prasau", "galima")  # tik trumpoje žinutėje („noriu“)
+        NE = ("ne", "nereikia", "nenoriu", "no")
+        CIA = ("cia", "pokalbyje", "pokalbi", "chate")
+        if (w[0] in TAIP or (w[0] in TAIP_TRUMPAI and len(w) <= 3)) and not (len(w) > 1 and w[1] in ("ne", "nereikia")):
+            word_atsakymas = "taip"
+        elif len(w) <= 4 and (w[0] in NE or any(x in CIA for x in w)):
+            word_atsakymas = "ne"
+    if word_atsakymas == "taip":
+        ketinimas = "generuoti"
+    elif word_atsakymas == "ne":
+        ketinimas = "rasyti_juodrasti"
     m_raide = re.fullmatch(r"\s*([a-dA-D])\s*[.)]?\s*", q or "")
     kain_atsakyta = ""
     if klaustas == "kainodara_tipas" and m_raide:
@@ -309,6 +338,8 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
             pastabos.append("įkelto dokumento paskirtį vartotojas nurodė pats (" + b["dokumento_rezimas"] +
                             ") – apie tai nebeklausk, tik vienu sakiniu pasakyk, kaip dokumentą naudosi")
 
+    if nori_word_buvo and b.get("kainodara_tipas") and ketinimas in ("informacija", "kita", "taisyti"):
+        ketinimas = "generuoti"  # vartotojas atsakė į kainodaros klausimą, kurio reikėjo Word failui – tęsiame į Word
     budas = _budas(b.get("pirkimo_rusis", ""), b.get("pirkimo_verte_eur", ""),
                    mazos_pp, mazos_darbai, tarpt_pp, tarpt_darbai)
     b["_pirkimo_budas"] = budas
@@ -327,6 +358,7 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
 
     turi_jd = bool(jd.strip())
     siulyti_numatytuosius = False
+    testi_word, kodo_atsakymas = "ne", ""
     if failas_neperskaitytas:
         pastabos.append("\u012fkelto failo teksto nepavyko perskaityti (galbūt skenuotas PDF ar paveikslėlis) \u2013 paprašyk vartotojo įkelti DOCX arba tekstinį PDF")
     objektas_zinomas = _uzpildyta(b, "pirkimo_objektas")
@@ -337,18 +369,27 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
     if patvirtinti_nauja or (failas_neperskaitytas and ketinimas not in ("generuoti", "patvirtinti", "naujas_pirkimas")):
         veiksmas = "pokalbis"
     elif ketinimas == "generuoti":
-        # Word failas kuriamas tik iš išsaugoto juodraščio. Jei jo dar nėra – pirmiausia parengiamas juodraštis
-        # (trūkstamos vietos pažymimos ⚠️), o ne pokalbis: pokalbio tekstas niekur neišsaugomas ir į Word nepatenka.
-        if turi_jd:
-            veiksmas = "generuoti"
-        elif not objektas_zinomas:
+        # Prašymas „generuok“ / „word“ / „taip“ visada baigiasi Word failu tame pačiame žingsnyje:
+        # jei juodraščio dar nėra, jis parengiamas (trūkstamos vietos – ⚠️) ir iš karto perduodamas Word generavimui.
+        # Vienintelė išankstinė sąlyga – kainodaros būdas (pagal jį parenkamas šablonas): jo klausia kodas, raidėmis.
+        if not turi_jd and not objektas_zinomas:
             veiksmas = "pokalbis"
-        elif dok and b.get("dokumento_rezimas") == "atnaujinti":
+        elif not turi_jd and dok and b.get("dokumento_rezimas") == "atnaujinti":
             veiksmas = "atnaujinti"
+        elif not b.get("kainodara_tipas"):
+            veiksmas = "klausti"
+            kodo_atsakymas = KAIN_KLAUSIMAS_WORD
+            b["_klausta"] = "kainodara_tipas"
+            b["_nori_word"] = True
+        elif turi_jd:
+            veiksmas = "generuoti"
         else:
             veiksmas = "juodrastis"
+            testi_word = "taip"
     elif kain_atsakyta and turi_jd:
         veiksmas = "taisyti"
+    elif turi_jd and (kom_rodyti or kom_jd):
+        veiksmas = "rodyti"
     elif ketinimas == "patvirtinti" and turi_jd:
         veiksmas = "patvirtinti"
     elif ketinimas == "naujas_pirkimas":
@@ -371,9 +412,16 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
             siulyti_numatytuosius = True
             b["_numatytieji_pasiulyti"] = True
         else:
-            veiksmas = "juodrastis"
+            veiksmas = "pokalbis"  # laukiama vartotojo pasirinkimo: Word failas ar juodraštis pokalbyje (klausia kodas, žr. žemiau)
     else:
         veiksmas = "pokalbis"
+
+    # Kai privalomos informacijos pakanka, o juodraščio dar nėra – kodas paklausia, ar juodraštį pateikti Word formatu.
+    word_klausimas = ""
+    if (veiksmas == "pokalbis" and not turi_jd and not truksta and objektas_zinomas and not patvirtinti_nauja
+            and not failas_neperskaitytas and ketinimas != "naujas_pirkimas"):
+        word_klausimas = WORD_KLAUSIMAS + (WORD_KLAUSIMAS_SALYGOS if siulyti_numatytuosius else "")
+        b["_klausta"] = "word"
 
     # priminimas „rašyk juodraštį“: tik vieną kartą, ne pirmame atsakyme ir tik kai trūksta nebedaug
     ejimas = b.get("_ejimas", 0)
@@ -388,7 +436,7 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
     # Word failui būtinas kainodaros būdas (pagal jį parenkamas šablonas). Jei jo nėra – klausimą raidėmis užduoda kodas
     # (po juodraščio arba Word klaidos), o kitame žingsnyje atsakymą „a“–„d“ supranta be analizės modelio.
     word_truksta = ""
-    if veiksmas in ("juodrastis", "taisyti", "atnaujinti", "generuoti") and not b.get("kainodara_tipas"):
+    if veiksmas in ("juodrastis", "taisyti", "atnaujinti") and not b.get("kainodara_tipas"):
         word_truksta = KAIN_KLAUSIMAS
         b["_klausta"] = "kainodara_tipas"
     taisymo_nurodymas = str(a.get("taisymo_nurodymas", "") or "")
@@ -398,9 +446,9 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
     truksta_zmogui = ", ".join(TRUMPAI.get(k, t) for k, t in truksta)
     # vartotojas prašė Word, o gauna juodraštį – tai turi būti paaiškinta atsakymo pradžioje, kitaip atrodo kaip klaida
     jd_ivadas = ""
-    if ketinimas == "generuoti" and veiksmas in ("juodrastis", "atnaujinti"):
-        jd_ivadas = ("ℹ️ Word failas kuriamas iš juodraščio, o jo dar nebuvo, todėl pirmiausia parengiau juodraštį. "
-                     "Peržiūrėkite jį ir dar kartą parašykite **generuok** – tada gausite nuorodą į Word failą.")
+    if ketinimas == "generuoti" and veiksmas == "atnaujinti":
+        jd_ivadas = ("ℹ️ Word failą generuosiu iš atnaujintos specifikacijos – pirmiausia peržiūrėkite siūlomus pakeitimus. "
+                     "Jei jie tinka, parašykite **generuok** – gausite nuorodą į Word failą.")
 
     if veiksmas == "patvirtinti":
         patv = True
@@ -443,6 +491,9 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
         "taisymo_nurodymas": taisymo_nurodymas,
         "word_truksta": word_truksta,
         "jd_ivadas": jd_ivadas,
+        "testi_word": testi_word,
+        "kodo_atsakymas": kodo_atsakymas,
+        "word_klausimas": word_klausimas,
         "truksta_zmogui": truksta_zmogui,
         "turi_juodrasti": "taip" if turi_jd else "ne",
         "pirkimo_objektas": objektas,
@@ -550,8 +601,9 @@ VALYTI_CODE = r'''import re
 
 PRIMINIMAS = ("Jei likusių dalykų dabar nežinote, parašykite „rašyk juodraštį“ – parengsiu juodraštį iš turimos informacijos, "
               "o trūkstamas vietas pažymėsiu ⚠️.")
-BE_TS = ("Techninės specifikacijos tekstą rengiu kaip juodraštį – tik jis išsaugomas ir perkeliamas į Word. "
-         "Parašykite „rašyk juodraštį“ – parengsiu jį iš turimos informacijos, o trūkstamas vietas pažymėsiu ⚠️.")
+BE_TS_PRADZIA = "Techninės specifikacijos tekstą rengiu kaip juodraštį – tik jis išsaugomas ir perkeliamas į Word."
+BE_TS = (BE_TS_PRADZIA + " Parašykite „rašyk juodraštį“ – parengsiu jį iš turimos informacijos, o trūkstamas vietas pažymėsiu ⚠️; "
+         "arba „generuok“ – iš karto gausite Word failą.")
 _OBJ = re.compile(r"juodrašt|juodrast|\bTS\b|technin\w+ specifikacij", re.I)
 _SIULO = re.compile(r"parengsiu|paruošiu|parašysiu|sugeneruosiu|pateiksiu|galiu\b|galėsiu|galite (pa)?rašyti|parašykite „|rašyk juodraštį|rasyk juodrasti|"
                     r"jei norite|jeigu norite|kai būsite pasiruoš", re.I)
@@ -578,12 +630,14 @@ def _atrodo_kaip_ts(t):
     return su_tekstu >= 2 and tarp >= 0.5 * len(t)
 
 
-def main(tekstas: str = "", priminti: str = "ne", leisti: str = "taip", turi_jd: str = "taip", truksta: str = "") -> dict:
+def main(tekstas: str = "", priminti: str = "ne", leisti: str = "taip", turi_jd: str = "taip", truksta: str = "",
+         word_klausimas: str = "") -> dict:
     orig = tekstas or ""
     t = orig.strip()
+    wk = (word_klausimas or "").strip()[:2000]
     # 0) pokalbyje parašytas visas TS tekstas niekur neišsaugomas ir į Word nepatenka – vietoj jo paaiškinimas
     if turi_jd != "taip" and _atrodo_kaip_ts(t):
-        return {"tekstas": BE_TS}
+        return {"tekstas": (BE_TS_PRADZIA + "\n\n" + wk) if wk else BE_TS}
     # 1) vidiniai laukų pavadinimai skliaustuose, pvz. „(viduje: uzsakymo_modelis; …)“ ar „(pirkimo_rusis)“
     t = re.sub(r"[ \t]*\([^()\n]*\b[a-z]{3,}_[a-z_]{2,}\b[^()\n]*\)", "", t)
     # 2) kitų rašmenų intarpai (modelio klaida, pvz. armėniškas žodis lietuviškame sakinyje)
@@ -619,6 +673,9 @@ def main(tekstas: str = "", priminti: str = "ne", leisti: str = "taip", turi_jd:
     elif turi_jd != "taip" and (truksta or "").strip() and "?" not in t and "rašyk juodraštį" not in t:
         t += ("\n\nDar nežinoma: " + truksta.strip()[:300] + ". Jei žinote – parašykite; jei ne – parašykite „rašyk juodraštį“, "
               "o trūkstamas vietas pažymėsiu ⚠️.")
+    # 7) kai informacijos pakanka – kodo klausimas, ar juodraštį pateikti Word formatu (visada tuo pačiu tekstu)
+    if wk:
+        t = t[:76000].rstrip() + "\n\n---\n" + wk
     return {"tekstas": t[:79000]}
 '''
 
@@ -646,8 +703,12 @@ def main(raw: str, ignoruoti: bool = False) -> dict:
     krit = _sarasas(d.get("kritines"))
     past = _sarasas(d.get("pastabos"))
     kritines = "\n".join("- " + x for x in krit)
-    pastabos = ""
-    if past or (krit and ignoruoti):
-        pastabos = "\U0001F50E Peržiūrėkite:\n" + "\n".join("- " + x for x in (krit + past))
-    return {"blokuoti": bool(krit) and not bool(ignoruoti), "kritines": kritines, "pastabos": pastabos}
+    # Patikra Word generavimo nestabdo: dokumentas sukuriamas visada, o pastabos pateikiamos šalia nuorodos –
+    # sprendimą priima žmogus. („blokuoti“ paliktas dėl suderinamumo, visada False.)
+    dalys = []
+    if krit:
+        dalys.append("⚠️ Kokybės patikra rado galimų problemų – peržiūrėkite jas Word faile:\n" + kritines)
+    if past:
+        dalys.append("\U0001F50E Smulkesnės pastabos:\n" + "\n".join("- " + x for x in past))
+    return {"blokuoti": False, "kritines": kritines, "pastabos": "\n\n".join(dalys)}
 '''

@@ -1,6 +1,6 @@
 # „Viešųjų pirkimų AI agento“ (Dify) auditas
 
-> Eksportuota iš Claude audito dokumento 2026-11-23 (versija 73). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
+> Eksportuota iš Claude audito dokumento 2026-11-23 (versija 75). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
 
 Atvejis: Startuolių apžvalgos paslaugos · Nov 5, 2026 · @IT
 
@@ -299,6 +299,38 @@ Taip pat pašalintas prieštaravimas pokalbio prompte: viena taisyklė liepė, p
 **Likęs kompromisas.** Vien „Word formatu“ laikoma komanda, nors gali būti atsakymas į klausimą apie rezultatų formatą. Pasirinkta komanda, nes priešinga klaida grąžintų pradinę problemą; klaidos kaina – per anksti parengtas juodraštis arba Word be vieno pataisymo.
 
 **Nepatikrinta** – kaip ir anksčiau: realaus modelio elgesys Dify aplinkoje ir tikro Power Automate lentelės eilutės be eilės numerio.
+
+### Devintoji peržiūra: aiški vieta, kur gaunamas Word (laida nr. 9)
+
+Problema: nuoroda į Word atsirasdavo tik vienoje šakoje, bet iki jos buvo keturios sąlygos, ir kiekviena neįvykdyta grąžindavo kitokį tarpinį atsakymą. Laidoje nr. 8 „generuok“ be juodraščio parengdavo juodraštį ir prašydavo parašyti „generuok“ dar kartą – vartotojui tai klaidinantis žingsnis.
+
+**Nauja eiga**
+
+1. Agentas renka informaciją, kaip anksčiau.
+2. Kai privalomos informacijos pakanka, kodas visada tuo pačiu tekstu paklausia: „Informacijos turiu pakankamai. Ar norite pirminį juodraštį gauti Word formatu?“
+3. „Taip“ – tame pačiame žingsnyje parengiamas juodraštis, sugeneruojamas Word ir pateikiama nuoroda. „Ne“ – juodraštis parodomas pokalbyje, kaip anksčiau.
+4. „Generuok“ arba „word“ bet kuriuo metu baigiasi Word nuoroda tame pačiame žingsnyje – ir tada, kai juodraščio dar nėra.
+
+| Pakeitimas | Kaip veikia |
+| --- | --- |
+| Word klausimas | Prideda kodas po pokalbio atsakymo, kai netrūksta privalomų duomenų ir juodraščio dar nėra. Atsakymus „taip“, „ne“, „tinka“, „taip, bet trukmė 24 mėn.“ supranta kodas. Jei vartotojas vietoje atsakymo prideda informacijos, klausimas pakartojamas; juodraštis savaime neberengiamas |
+| Juodraštis ir Word viename žingsnyje | Po „Išsaugoti juodraštį“ nauja šaka „Word iš karto?“ veda į Word generavimo mazgų kopijas. Jų Validate juodraštį ima tiesiai iš juodraščio mazgo išvesties, todėl nepriklauso nuo to, ar pokalbio kintamasis tame pačiame paleidime jau matomas kitiems mazgams |
+| Kainodaros būdas | Vienintelė išankstinė sąlyga Word failui. Jei jo nėra, kodas paklausia raidėmis a–d prieš generuodamas; gavus atsakymą Word sugeneruojamas iš karto, be pakartotinio „generuok“ |
+| Kokybės patikra | Nebestabdo generavimo. Word sukuriamas visada, o patikros pastabos pateikiamos šalia nuorodos. „Generuok vis tiek“ nebereikalinga |
+| „Rodyk juodraštį“ | Nauja komanda: išsaugotą juodraštį pokalbyje parodo kodas. Reikalinga, nes gavus Word iš karto teksto pokalbyje nėra |
+| Pasisveikinimas ir promptas | Aprašyta nauja eiga; pokalbio modeliui nurodyta, kad Word klausimą užduoda sistema |
+
+**Kada Word vis tiek negaunamas iš karto.** Trys atvejai, visi su aiškiu pranešimu: nežinoma, kas perkama (agentas paklausia); juodraštis nepraeina patikros kodu – pvz. tarptautiniam pirkimui trūksta neskaidymo pagrindimo (rodoma klaida ir pats juodraštis); Power Automate neatsako. Įkeltą ankstesnę TS atnaujinant pirmiausia rodomi siūlomi pakeitimai.
+
+**Kompromisai**
+
+- Kai pasirenkamas Word iš karto, žingsnis trunka ilgiau (juodraštis, patikra ir Word generavimas iš eilės), o tarpinių pranešimų pokalbyje nėra.
+- Word gali būti sugeneruotas su ⚠️ vietomis ar kokybės pastabomis – jos išvardijamos šalia nuorodos, sprendimą priima žmogus.
+- Darbo eigoje dabar 57 mazgai (buvo 48): Word generavimo grandinė turi kopiją. Kopijas sukuria surinkimo skriptas, todėl jos visada sutampa su originalu.
+
+**Patikra.** Simuliatoriuje perleistos visos naujos eigos: klausimas → „taip“ → nuoroda; „taip, bet…“; „generuok“ be kainodaros → raidė → nuoroda; patikros klaida po juodraščio; „rodyk juodraštį“. Visi testai praeina.
+
+**Nepatikrinta.** Paketo importas ir naujų šakų veikimas tikroje Dify aplinkoje, realaus modelio elgesys ir žingsnio trukmė su tikru Power Automate.
 
 ## 2. Darbo eigos žemėlapis
 

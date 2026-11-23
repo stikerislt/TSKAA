@@ -130,9 +130,12 @@ check("VISA TS" in r["rodyti"], "rodyti visą")
 # Patikra
 pk = fn("Patikros rezultatas")
 r = pk(raw='{"kritines":["x: angliškai"],"pastabos":[]}', ignoruoti=False)
-check(r["blokuoti"] and "angliškai" in r["kritines"], "patikra blokuoja")
+check(not r["blokuoti"] and "angliškai" in r["kritines"] and "Kokybės patikra rado" in r["pastabos"] and "angliškai" in r["pastabos"],
+      "patikra neblokuoja – kritinės pastabos rodomos šalia Word nuorodos")
 r = pk(raw='{"kritines":["x: angliškai"],"pastabos":["y"]}', ignoruoti=True)
-check(not r["blokuoti"] and "angliškai" in r["pastabos"], "vis tiek")
+check(not r["blokuoti"] and "angliškai" in r["pastabos"] and "Smulkesnės pastabos" in r["pastabos"], "kritinės ir smulkesnės pastabos kartu")
+r = pk(raw='{"kritines":[],"pastabos":[]}', ignoruoti=False)
+check(r["pastabos"] == "", "be pastabų – tuščia")
 r = pk(raw="sugedęs", ignoruoti=False)
 check(not r["blokuoti"], "sugedusi patikra neblokuoja")
 

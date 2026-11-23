@@ -30,7 +30,7 @@ def mocks(title, prompts, conv):
     calls.append(title)
     if title in ("MCP: specifikacijų paieška", "MCP: bendra dokumentų paieška", "MCP: pirkimų paieška"):
         return "", 200
-    if title == "HTTP Request":
+    if title.startswith("HTTP Request"):
         assert prompts[0] == "https://pa.example/flow", prompts[0]
         json.loads(prompts[1])
         return json.dumps({"fileUrl": "https://govilniuslt.sharepoint.com/sites/X/TS/a.docx", "status": "ok"}), 200
@@ -50,7 +50,7 @@ def step(c, q, analize, expect, files=(), **llm):
     script.update(llm)
     calls.clear()
     ans, path = c.turn(q, files)
-    got = [p for p in path if p.startswith("Atsakymas") or p in ("Answer", "Validacijos klaida")]
+    got = [p for p in path if p.startswith(("Atsakymas", "Answer", "Validacijos klaida"))]
     assert got == [expect], (q, got, path)
     return ans, path
 
@@ -72,7 +72,14 @@ assert "LLM Keywords" not in c.last_path, "A2 paieška nekartojama"
 step(c, "PPTX ir PDF, 1 skaidrė su atstovo žodžiu, 3 skaidrės apie Vilnių",
      {"ketinimas": "informacija", "atnaujinimai": {"rezultato_reikalavimai": "PPTX ir PDF; 1 skaidrė; 3 skaidrės apie Vilnių"}},
      "Atsakymas: pokalbis", **{"LLM Pokalbis": lambda p: "Siūlomos standartinės sąlygos ..." if "standartines sąlygas šiame atsakyme: taip" in p[0] else 1 / 0})
-ans, _ = step(c, "tinka", {"ketinimas": "informacija", "atnaujinimai": {"sutarties_trukme": "12+12, maks. 36 mėn."}},
+assert "Informacijos turiu pakankamai" in c.history[-1][1] and "**taip**" in c.history[-1][1] and "„taip, bet trukmė" in c.history[-1][1], c.history[-1][1]
+# papildoma informacija neatsakius į klausimą – juodraštis savaime nerašomas, klausimas pakartojamas
+step(c, "trukmė 12+12, maks. 36 mėn.", {"ketinimas": "informacija", "atnaujinimai": {"sutarties_trukme": "12+12, maks. 36 mėn."}},
+     "Atsakymas: pokalbis", **{"LLM Pokalbis": "Supratau: trukmė 12+12 mėn."})
+assert c.history[-1][1].startswith("Supratau: trukmė 12+12 mėn.") and "Informacijos turiu pakankamai" in c.history[-1][1] \
+    and "„taip, bet trukmė" not in c.history[-1][1], c.history[-1][1]
+# „ne“ – juodraštis pokalbyje (ankstesnė eiga)
+ans, _ = step(c, "ne", {"ketinimas": "kita", "atnaujinimai": {}},
               "Atsakymas: juodrastis", **{"LLM Juodraštis": lambda p: ("KB: " in p[0] and "[1] planuoju pirkti 3 metines apžvalgas + licenciją; 2026 m. kaina 4400 Eur" in p[0]
                                                and "[3] PPTX ir PDF, 1 skaidrė su atstovo žodžiu, 3 skaidrės apie Vilnių" in p[0] or 1 / 0) and "<<<DOKUMENTAS>>>\n" + DRAFT + "\n<<<PASTABOS>>>\n- Kainos dydis neįtrauktas."})
 assert c.conv["juodrastis"].startswith("TECHNINĖ") and "Kainos dydis" in ans and "**tvirtinu**" in ans
@@ -89,12 +96,12 @@ ans, _ = step(c, "3.1.1 papildyk", {"ketinimas": "taisyti"}, "Atsakymas: taisyti
 assert c.conv["juodrastis"] == saved and "nepilnas" in ans, "nukirpto atsakymo apsauga"
 step(c, "tvirtinu", "sugedęs atsakymas", "Atsakymas: patvirtinta")
 assert c.conv["patvirtinta"] is True
-step(c, "generuok", {"ketinimas": "generuoti"}, "Atsakymas: patikra",
-     **{"LLM Kokybės patikra": lambda p: ("3 (tris) darbo dienas" in p[1] or 1 / 0) and '{"kritines":["bendrieji_reikalavimai: angliškai „email support“"],"pastabos":[]}'})
+# kokybės patikra Word generavimo nestabdo: nuoroda pateikiama iš karto, pastabos – šalia jos
+ans, path = step(c, "generuok", {"ketinimas": "generuoti"}, "Answer",
+                 **{"LLM Kokybės patikra": lambda p: ("3 (tris) darbo dienas" in p[1] or 1 / 0) and '{"kritines":["x: angliškai"],"pastabos":["y: nematuojama"]}'})
 assert "LLM JSON" not in calls, "LLM JSON nebekviečiamas"
-ans, path = step(c, "generuok vis tiek", {"ketinimas": "generuoti"}, "Answer",
-                 **{"LLM Kokybės patikra": '{"kritines":["x: angliškai"],"pastabos":["y: nematuojama"]}'})
-assert "sugeneruotas" in ans and "Peržiūrėkite" in ans and "x: angliškai" in ans, ans
+assert "sugeneruotas" in ans and "sharepoint.com" in ans and "Kokybės patikra rado" in ans and "x: angliškai" in ans and "y: nematuojama" in ans \
+    and "rodyk juodraštį" in ans, ans
 fj = json.loads(c.pool[("1779200000001", "json_final")])
 assert fj["papildomos_apmokejimo_salygos"] == "8.2. Avansas nemokamas." and fj["reikalavimu_rezimas"] == "tekstas"
 assert fj["bendrieji_reikalavimai"].count("\n") == 39 and fj["pirkimo_pavadinimas"] == "Startuolių apžvalgos paslaugos"
@@ -164,4 +171,64 @@ step(c, "Kita, pirkimo vertė 20000", {"ketinimas": "informacija", "atnaujinimai
      "Atsakymas: taisyti", **{"LLM Taisymas": "<<<PAKEITIMAI>>>\nVertė\n<<<DOKUMENTAS>>>\n" + DRAFT})
 assert c.conv["juodrastis"].startswith("TECHNINĖ"), "„Kita, pirkimo...“ neištrina pirkimo"
 print("E OK")
+
+INFO = {"pirkimo_objektas": "startuolių apžvalgos", "pirkimo_rusis": "paslaugos", "pirkimo_verte_eur": "15000",
+        "uzsakymo_modelis": "vienkartinis", "vykdymo_vieta_tipas": "nuotolinis", "rezultato_reikalavimai": "PPTX"}
+JD = lambda p: "<<<DOKUMENTAS>>>\n" + DRAFT  # noqa: E731
+# ---------------- F: informacijos pakanka -> klausimas -> „taip“ -> juodraštis ir Word tame pačiame žingsnyje ----------------
+c = Conversation(mocks)
+step(c, "perkam startuolių apžvalgas, paslaugos, 15000 eur, fiksuoti įkainiai, vienkartinis, nuotoliu, PPTX formatas",
+     {"ketinimas": "informacija", "atnaujinimai": dict(INFO, kainodara_tipas="fiksuoto_ikainio")},
+     "Atsakymas: pokalbis", **{"LLM Pokalbis": "Siūlomos standartinės sąlygos ..."})
+assert "Ar norite pirminį juodraštį gauti Word formatu?" in c.history[-1][1]
+ans, path = step(c, "taip", "sugedęs atsakymas", "Answer (po juodraščio)",
+                 **{"LLM Juodraštis": JD, "LLM Kokybės patikra (po juodraščio)": '{"kritines":[],"pastabos":[]}'})
+assert "LLM Pokalbis" not in path and "Atsakymas: juodrastis" not in path and "HTTP Request (po juodraščio)" in path, path
+assert "sugeneruotas" in ans and "sharepoint.com" in ans and "Juodraštis parengtas ir išsaugotas" in ans and "rodyk juodraštį" in ans, ans
+assert "TECHNINĖ SPECIFIKACIJA" not in ans, "juodraščio tekstas pokalbyje nerodomas, kai prašyta Word"
+assert c.conv["juodrastis"].startswith("TECHNINĖ"), "juodraštis išsaugotas"
+fj = json.loads(c.pool[("2002000000001", "json_final")])
+assert fj["bendrieji_reikalavimai"].count("\n") == 39 and fj["kainodara_tipas"] == "fiksuoto_ikainio", "Word duomenys – iš ką tik parengto juodraščio"
+ans, path = step(c, "rodyk juodraštį", "", "Atsakymas: rodyti juodraštį")
+assert ans.startswith("TECHNINĖ SPECIFIKACIJA") and "dabartinis išsaugotas juodraštis" in ans and "LLM Pokalbis" not in path
+ans, _ = step(c, "6.3 punkte – per 3 darbo dienas", {"ketinimas": "taisyti", "taisymo_nurodymas": "6.3"}, "Atsakymas: taisyti",
+              **{"LLM Taisymas": "<<<PAKEITIMAI>>>\n6.3\n<<<DOKUMENTAS>>>\n" + DRAFT.replace("5 (penkias)", "3 (tris)")})
+ans, _ = step(c, "word", "", "Answer", **{"LLM Kokybės patikra": ""})
+assert "sharepoint.com" in ans and "3 (tris)" in c.pool[("1779200000001", "json_final")]
+# „taip, bet …“ – pakeitimas pritaikomas ir Word sugeneruojamas
+c = Conversation(mocks)
+step(c, "perkam apžvalgas", {"ketinimas": "informacija", "atnaujinimai": dict(INFO, kainodara_tipas="fiksuotos_kainos")},
+     "Atsakymas: pokalbis", **{"LLM Pokalbis": "Siūlomos standartinės sąlygos ..."})
+ans, path = step(c, "taip, bet trukmė 24 mėn.", {"ketinimas": "informacija", "atnaujinimai": {"sutarties_trukme": "24 mėn."}},
+                 "Answer (po juodraščio)", **{"LLM Juodraštis": lambda p: ("24 mėn." in p[0] or 1 / 0) and JD(p),
+                                               "LLM Kokybės patikra (po juodraščio)": ""})
+assert "sharepoint.com" in ans
+print("F OK")
+
+# ---------------- G: „generuok“ be kainodaros – kodas paklausia raidėmis, po atsakymo iš karto Word ----------------
+c = Conversation(mocks)
+step(c, "perkam apžvalgas", {"ketinimas": "informacija", "atnaujinimai": INFO}, "Atsakymas: pokalbis", **{"LLM Pokalbis": "Koks kainodaros būdas?"})
+ans, path = step(c, "generuok", "", "Atsakymas: klausimas")
+assert ans.startswith("Word failui dar reikia kainodaros būdo") and "a. Fiksuoti įkainiai" in ans and "iš karto sugeneruosiu Word" in ans, ans
+assert not [p for p in path if p.startswith("LLM") and p != "LLM Analizė"], path
+ans, path = step(c, "a", "", "Answer (po juodraščio)", **{"LLM Juodraštis": JD, "LLM Kokybės patikra (po juodraščio)": ""})
+assert "sharepoint.com" in ans and json.loads(c.conv["ts_busena"])["kainodara_tipas"] == "fiksuoto_ikainio"
+# tas pats, kai juodraštis jau yra (parengtas pokalbyje be kainodaros): po raidės – Word be papildomo žingsnio
+c = Conversation(mocks)
+step(c, "perkam apžvalgas", {"ketinimas": "informacija", "atnaujinimai": INFO}, "Atsakymas: pokalbis", **{"LLM Pokalbis": "Koks kainodaros būdas?"})
+ans, _ = step(c, "rašyk juodraštį", "", "Atsakymas: juodrastis", **{"LLM Juodraštis": JD})
+assert "Word failui dar reikia kainodaros būdo" in ans
+ans, _ = step(c, "word", "", "Atsakymas: klausimas")
+ans, path = step(c, "fiksuota kaina", {"ketinimas": "informacija", "atnaujinimai": {"kainodara_tipas": "fiksuotos_kainos"}}, "Answer",
+                 **{"LLM Kokybės patikra": ""})
+assert "sharepoint.com" in ans and "LLM Taisymas" not in path, path
+print("G OK")
+
+# ---------------- H: Word iš karto, bet juodraštis nepraeina patikros – klaida ir juodraštis rodomi kartu ----------------
+c = Conversation(mocks)
+step(c, "kompiuterių nuoma, 300 tūkst.", {"ketinimas": "informacija", "atnaujinimai": dict(INFO, pirkimo_verte_eur="300000",
+     kainodara_tipas="fiksuoto_ikainio", skaidymas_i_dalis="ne")}, "Atsakymas: pokalbis", **{"LLM Pokalbis": "Siūlomos standartinės sąlygos ..."})
+ans, path = step(c, "taip", "", "Validacijos klaida (po juodraščio)", **{"LLM Juodraštis": JD})
+assert "Juodraštį parengiau ir išsaugojau" in ans and "28 str" in ans and "TECHNINĖ SPECIFIKACIJA" in ans and c.conv["juodrastis"].startswith("TECHNINĖ"), ans[:300]
+print("H OK")
 print("VISI SCENARIJAI OK")

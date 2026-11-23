@@ -33,7 +33,8 @@ N = {k: "20010000000%02d" % i for i, k in enumerate([
     "kontekstas", "analize", "sprendimas", "saugoti", "paieska_if", "veiksmas",
     "pokalbis", "ans_pokalbis", "juodrastis", "isk_jd", "as_jd", "ans_jd",
     "taisymas", "isk_t", "as_t", "ans_t", "atnaujinimas", "isk_a", "as_a", "ans_a",
-    "ans_patv", "patikra", "patikra_kod", "blokuoti_if", "ans_blok", "valyti"], start=1)}
+    "ans_patv", "patikra", "patikra_kod", "blokuoti_if", "ans_blok", "valyti",
+    "ans_klausti", "ans_rodyti", "word_if"], start=1)}
 
 
 def sub(text):
@@ -142,7 +143,8 @@ code(S, "Būsena ir sprendimas", C.SPRENDIMAS_CODE,
       var(["conversation", "vartotojo_tekstai"], "vartotojo_tekstai")],
      outs(busena_nauja="string", veiksmas="string", ketinimas="string", truksta="string",
           numatytieji_truksta="string", siulyti_numatytuosius="string", priminti_juodrasti="string", leisti_juodrascio_uzuominas="string", pastabos="string",
-          taisymo_nurodymas="string", word_truksta="string", jd_ivadas="string", truksta_zmogui="string", turi_juodrasti="string",
+          taisymo_nurodymas="string", word_truksta="string", jd_ivadas="string", testi_word="string", kodo_atsakymas="string",
+          word_klausimas="string", truksta_zmogui="string", turi_juodrasti="string",
           pirkimo_objektas="string", pirkimo_rusis="string",
           kainodara_tipas="string", uzsakymo_modelis="string", skaidymas_i_dalis="string",
           vykdymo_vieta_tipas="string", dokumento_rezimas="string", pirkimo_budas="string",
@@ -170,14 +172,19 @@ V_ = [S, "veiksmas"]
 ifelse(N["veiksmas"], "Veiksmas?", [
     ("juodrastis", [cond(V_, "juodrastis")]), ("taisyti", [cond(V_, "taisyti")]),
     ("atnaujinti", [cond(V_, "atnaujinti")]), ("patvirtinti", [cond(V_, "patvirtinti")]),
-    ("generuoti", [cond(V_, "generuoti")])])
+    ("generuoti", [cond(V_, "generuoti")]), ("klausti", [cond(V_, "klausti")]), ("rodyti", [cond(V_, "rodyti")])])
+# kodo klausimas (pvz. kainodaros būdas prieš Word) ir išsaugoto juodraščio parodymas – be LLM
+answer(N["ans_klausti"], "Atsakymas: klausimas", "{{#%s.kodo_atsakymas#}}" % S)
+answer(N["ans_rodyti"], "Atsakymas: rodyti juodraštį",
+       "{{#%s.juodrastis_out#}}\n\n---\n✅ Tai dabartinis išsaugotas juodraštis. Pakeitimus galite rašyti laisva forma, "
+       "o Word failui parašykite **generuok**." % S)
 
 # pokalbis
 llm(N["pokalbis"], "LLM Pokalbis", P.POKALBIS, temp=0.3, memory=10)
 code(N["valyti"], "Sutvarkyti atsakymą", C.VALYTI_CODE,
      [var([N["pokalbis"], "text"], "tekstas"), var([S, "priminti_juodrasti"], "priminti"),
       var([S, "leisti_juodrascio_uzuominas"], "leisti"), var([S, "turi_juodrasti"], "turi_jd"),
-      var([S, "truksta_zmogui"], "truksta")],
+      var([S, "truksta_zmogui"], "truksta"), var([S, "word_klausimas"], "word_klausimas")],
      outs(tekstas="string"))
 answer(N["ans_pokalbis"], "Atsakymas: pokalbis", "{{#%s.tekstas#}}" % N["valyti"])
 
@@ -197,6 +204,8 @@ for key, rez, src in (("jd", "juodrastis", "juodrastis"), ("t", "taisyti", "tais
 
 llm(N["taisymas"], "LLM Taisymas", P.TAISYMAS, temp=0.1, memory=4)
 llm(N["atnaujinimas"], "LLM TS atnaujinimas", P.ATNAUJINIMAS, user="{{#sys.query#}}", temp=0.2)
+# po naujo juodraščio: jei vartotojas prašė Word („generuok“, „word“, „taip“) – tame pačiame žingsnyje tęsiama į Word generavimą
+ifelse(N["word_if"], "Word iš karto?", [("true", [cond([S, "testi_word"], "taip")])])
 answer(N["ans_patv"], "Atsakymas: patvirtinta",
        "✅ Juodraštis patvirtintas.\n\nWord dokumentui parašykite **generuok**. "
        "Jei dar norite ką nors pakeisti – tiesiog parašykite, ką keisti.")
@@ -217,17 +226,13 @@ llm(N["patikra"], "LLM Kokybės patikra", P.PATIKRA, user="{{#%s.json_final#}}" 
 code(N["patikra_kod"], "Patikros rezultatas", C.PATIKRA_CODE,
      [var([N["patikra"], "text"], "raw"), var([S, "ignoruoti_patikra"], "ignoruoti", "boolean")],
      outs(blokuoti="boolean", kritines="string", pastabos="string"))
-ifelse(N["blokuoti_if"], "Blokuoti?", [("true", [cond([N["patikra_kod"], "blokuoti"], True, "boolean")])])
-answer(N["ans_blok"], "Atsakymas: patikra",
-       "⚠️ Prieš generuojant Word rasta problemų:\n\n{{#%s.kritines#}}\n\n"
-       "Parašykite, ką pataisyti (pvz. „išversk etapus į lietuvių kalbą“), arba, jei vis tiek norite failo – "
-       "**generuok vis tiek**." % N["patikra_kod"])
 keep(HTTP, url="{{#env.PA_FLOW_URL#}}")
 pr = copy.deepcopy(old[PARSE]["data"])
 pr["variables"] = [v for v in pr["variables"] if v["value_selector"][0] != "conversation"]
 node(PARSE, pr)
 keep(FINAL, answer="{{#%s.user_message#}}\n\n{{#%s.pastabos#}}\n\n{{#%s.pastabos#}}\n\n"
-     "Norėdami ką nors pakeisti – parašykite pataisymą ir vėl **generuok**. Kitam pirkimui – **naujas pirkimas**."
+     "Norėdami ką nors pakeisti – parašykite pataisymą ir vėl **generuok**. Juodraščio tekstą pokalbyje parodysiu parašius "
+     "**rodyk juodraštį**. Kitam pirkimui – **naujas pirkimas**."
      % (PARSE, VALID, N["patikra_kod"]))
 
 # ---------------- briaunos ----------------
@@ -245,14 +250,14 @@ e(KW, MCPQ); e(MCPQ, MCP1); e(MCP1, MCP2); e(MCP2, MCP3); e(MCP3, MCPR); e(MCPR,
 e(NERASTA, GOOGLE, "true"); e(GOOGLE, MERGE); e(MERGE, BAIGTI_G); e(BAIGTI_G, N["veiksmas"])
 e(NERASTA, MCPT, "false"); e(MCPT, MCPJ); e(MCPJ, BAIGTI); e(BAIGTI, N["veiksmas"])
 e(N["veiksmas"], KB, "juodrastis"); e(KB, N["juodrastis"]); e(N["juodrastis"], N["isk_jd"])
-e(N["isk_jd"], N["as_jd"]); e(N["as_jd"], N["ans_jd"])
+e(N["isk_jd"], N["as_jd"]); e(N["as_jd"], N["word_if"]); e(N["word_if"], N["ans_jd"], "false")
+e(N["veiksmas"], N["ans_klausti"], "klausti"); e(N["veiksmas"], N["ans_rodyti"], "rodyti")
 e(N["veiksmas"], N["taisymas"], "taisyti"); e(N["taisymas"], N["isk_t"]); e(N["isk_t"], N["as_t"]); e(N["as_t"], N["ans_t"])
 e(N["veiksmas"], N["atnaujinimas"], "atnaujinti"); e(N["atnaujinimas"], N["isk_a"]); e(N["isk_a"], N["as_a"]); e(N["as_a"], N["ans_a"])
 e(N["veiksmas"], N["ans_patv"], "patvirtinti")
 e(N["veiksmas"], VALID, "generuoti"); e(VALID, VALID_OK)
 e(VALID_OK, N["patikra"], "true"); e(VALID_OK, VALID_ERR, "false")
-e(N["patikra"], N["patikra_kod"]); e(N["patikra_kod"], N["blokuoti_if"])
-e(N["blokuoti_if"], N["ans_blok"], "true"); e(N["blokuoti_if"], HTTP, "false")
+e(N["patikra"], N["patikra_kod"]); e(N["patikra_kod"], HTTP)
 e(HTTP, PARSE); e(PARSE, FINAL)
 e(N["veiksmas"], N["pokalbis"], "false"); e(N["pokalbis"], N["valyti"]); e(N["valyti"], N["ans_pokalbis"])
 
@@ -264,12 +269,13 @@ layout = [
     (NERASTA, 12, 2), (GOOGLE, 13, 1.5), (MERGE, 14, 1.5), (BAIGTI_G, 15, 1.5), (MCPT, 13, 3), (MCPJ, 14, 3),
     (BAIGTI, 15, 3), (N["veiksmas"], 16, 0),
     (N["pokalbis"], 17, -3), (N["valyti"], 18, -3), (N["ans_pokalbis"], 19, -3),
-    (KB, 17, -1.5), (N["juodrastis"], 18, -1.5), (N["isk_jd"], 19, -1.5), (N["as_jd"], 20, -1.5), (N["ans_jd"], 21, -1.5),
+    (KB, 17, -1.5), (N["juodrastis"], 18, -1.5), (N["isk_jd"], 19, -1.5), (N["as_jd"], 20, -1.5), (N["word_if"], 21, -1.5), (N["ans_jd"], 22, -1.5),
+    (N["ans_klausti"], 17, -4.5), (N["ans_rodyti"], 18, -4.5),
     (N["taisymas"], 17, 0), (N["isk_t"], 18, 0), (N["as_t"], 19, 0), (N["ans_t"], 20, 0),
     (N["atnaujinimas"], 17, 1.5), (N["isk_a"], 18, 1.5), (N["as_a"], 19, 1.5), (N["ans_a"], 20, 1.5),
     (N["ans_patv"], 17, 3), (VALID, 18, 4.5), (VALID_OK, 19, 4.5), (VALID_ERR, 20, 6),
-    (N["patikra"], 20, 4.5), (N["patikra_kod"], 21, 4.5), (N["blokuoti_if"], 22, 4.5), (N["ans_blok"], 23, 6),
-    (HTTP, 23, 4.5), (PARSE, 24, 4.5), (FINAL, 25, 4.5),
+    (N["patikra"], 20, 4.5), (N["patikra_kod"], 21, 4.5),
+    (HTTP, 22, 4.5), (PARSE, 23, 4.5), (FINAL, 24, 4.5),
 ]
 for nid, cx, cy in layout:
     place(nid, 80 + cx * col, 300 + int(cy * 200))
@@ -327,19 +333,22 @@ wf["environment_variables"] = env
 _PAS_SENA = ("Jį galėsite peržiūrėti, koreguoti ir papildyti.\n"
              "Jei sugeneruotas variantas tinka, parašykite „tvirtinu“.\n"
              "Po patvirtinimo, jei norėsite gauti Word dokumentą, parašykite „generuok“.")
-_PAS_NAUJA = ("Jį galėsite peržiūrėti, koreguoti ir papildyti – pakeitimus rašykite laisva forma.\n\n"
+_PAS_NAUJA = ("Prieš tai paklaus, ar juodraštį norite gauti iš karto Word formatu (nuoroda į failą), ar pirma peržiūrėti pokalbyje.\n"
+              "Juodraštį galėsite koreguoti ir papildyti – pakeitimus rašykite laisva forma.\n\n"
               "Ką rašyti:\n\n"
-              "„rašyk juodraštį“ – jei dalies informacijos dar neturite, o juodraščio norite iš karto. "
+              "„generuok“ (arba „word“) – kai norite gauti Word dokumentą: gausite nuorodą į failą. "
+              "Jei juodraščio dar nėra, jis bus parengtas tame pačiame žingsnyje.\n"
+              "„rašyk juodraštį“ – jei dalies informacijos dar neturite, o juodraštį norite pamatyti pokalbyje. "
               "Trūkstamos vietos bus pažymėtos ⚠️.\n"
+              "„rodyk juodraštį“ – kai norite pamatyti išsaugotą juodraštį pokalbyje.\n"
               "„tvirtinu“ – kai juodraštis tinka.\n"
-              "„generuok“ (arba „word“) – kai norite gauti Word dokumentą. Jei juodraščio dar nėra, pirmiausia bus parengtas juodraštis.\n"
               "„naujas pirkimas“ – kai norite pradėti kitą pirkimą tame pačiame pokalbyje.")
 _pas = wf["features"]["opening_statement"]
 assert _pas.count(_PAS_SENA) == 1, "pasisveikinimo tekstas pasikeitė – patikrinkite 3 žingsnį"
 wf["features"]["opening_statement"] = _pas.replace(_PAS_SENA, _PAS_NAUJA)
-LAIDA = "11-23 nr. 8"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
+LAIDA = "11-23 nr. 9"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
 d["app"]["name"] = "Viešųjų pirkimų AI agentas v2 (" + LAIDA + ")"
-d["app"]["description"] = "Laida " + LAIDA + ". Word kuriamas tik iš išsaugoto juodraščio; „generuok“ / „word“ be juodraščio pirmiausia parengia juodraštį ir tai paaiškina."
+d["app"]["description"] = "Laida " + LAIDA + ". Kai informacijos pakanka, agentas klausia, ar juodraštį pateikti Word formatu; „generuok“ / „word“ visada baigiasi Word nuoroda tame pačiame žingsnyje."
 if "site" in d:
     d["site"]["title"] = d["app"]["name"]
 
@@ -445,6 +454,63 @@ for _nid in (S, "1779200000001", "1778300000001", N["kontekstas"], "177950000000
 # Tik tie formatai, kuriuos Document Extractor patikimai nuskaito (be .doc/.ppt/.msg/paveikslėlių)
 wf["features"]["file_upload"]["allowed_file_types"] = ["custom"]
 wf["features"]["file_upload"]["allowed_file_extensions"] = [".PDF", ".DOCX", ".TXT", ".MD", ".XLSX", ".CSV", ".HTML"]
+
+# Word generavimo grandinė po naujo juodraščio („Word iš karto?“ = taip). Tai tų pačių mazgų kopijos, kurių Validate
+# juodraštį ima tiesiai iš „Išskirti: juodrastis“ išvesties – taip nepriklausoma nuo to, ar pokalbio kintamasis, ką tik
+# įrašytas „Išsaugoti juodraštį“, tame pačiame paleidime jau matomas kitiems mazgams.
+import json as _json
+_re_uuid = __import__("re").compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_GRANDINE = [VALID, VALID_OK, VALID_ERR, N["patikra"], N["patikra_kod"], HTTP, PARSE, FINAL]
+_KOP = {nid: "20020000000%02d" % i for i, nid in enumerate(_GRANDINE, start=1)}
+_gn = {n["id"]: n for n in g_nodes}
+
+
+def _kopija(obj):
+    t = _json.dumps(obj, ensure_ascii=False)
+    for senas, naujas in _KOP.items():
+        if senas == FINAL:  # galutinio atsakymo mazgo ID yra žodis „answer“ – jo tekstu keisti negalima (sutampa su mazgo tipu)
+            continue
+        t = t.replace('"' + senas + '"', '"' + naujas + '"').replace("{{#" + senas + ".", "{{#" + naujas + ".")
+    # vidiniai sąlygų ir promptų dalių ID (UUID) kopijoje – nauji, kad nesikartotų su originalu
+    t = _re_uuid.sub(lambda m: str(uuid.uuid4()), t)
+    o = _json.loads(t)
+    for k in ("id", "source", "target"):
+        if isinstance(o, dict) and o.get(k) == FINAL:
+            o[k] = _KOP[FINAL]
+    return o
+
+
+for _nid in _GRANDINE:
+    _n = _kopija(_gn[_nid])
+    assert _n["id"] == _KOP[_nid], _nid
+    _n["data"]["title"] = _n["data"]["title"] + " (po juodraščio)"
+    _n["position"] = {"x": _n["position"]["x"], "y": _n["position"]["y"] - 2100}
+    _n["positionAbsolute"] = dict(_n["position"])
+    g_nodes.append(_n)
+_gn2 = {n["id"]: n for n in g_nodes}
+_v2 = _gn2[_KOP[VALID]]["data"]
+for _v in _v2["variables"]:
+    if _v["variable"] == "juodrastis":
+        _v["value_selector"] = [N["isk_jd"], "juodrastis"]
+assert [v["value_selector"] for v in _v2["variables"] if v["variable"] == "juodrastis"] == [[N["isk_jd"], "juodrastis"]]
+_gn2[_KOP[VALID_ERR]]["data"]["answer"] = (
+    "⚠️ Juodraštį parengiau ir išsaugojau, bet Word dokumento dar negaliu sugeneruoti:\n\n{{#%s.errors#}}\n\n"
+    "Parašykite atsakymą laisva forma – juodraštį papildysiu, tada vėl parašykite **generuok**.\n\n---\n\n{{#%s.rodyti#}}"
+    % (_KOP[VALID], N["isk_jd"]))
+_gn2[_KOP[FINAL]]["data"]["answer"] = (
+    "{{#%s.user_message#}}\n\n{{#%s.pastabos#}}\n\n{{#%s.pastabos#}}\n\n"
+    "Juodraštis parengtas ir išsaugotas. Norėdami ką nors pakeisti – parašykite pataisymą ir vėl **generuok**. "
+    "Juodraščio tekstą pokalbyje parodysiu parašius **rodyk juodraštį**. Kitam pirkimui – **naujas pirkimas**."
+    % (_KOP[PARSE], _KOP[VALID], _KOP[N["patikra_kod"]]))
+for _e in list(g_edges):
+    if _e["source"] in _KOP and _e["target"] in _KOP:
+        _k = _kopija(_e)
+        _k["id"] = "%s-%s-%s-target" % (_k["source"], _k["sourceHandle"], _k["target"])
+        g_edges.append(_k)
+g_edges.append({"id": "%s-true-%s-target" % (N["word_if"], _KOP[VALID]), "source": N["word_if"], "sourceHandle": "true",
+                "target": _KOP[VALID], "targetHandle": "target", "type": "custom", "zIndex": 0, "selected": False,
+                "data": {"isInIteration": False, "isInLoop": False, "sourceType": "if-else", "targetType": "code"}})
+
 
 class _BeNuorodu(yaml.SafeDumper):
     """Dify paketo skaitytuvas atmeta YAML nuorodas (&id001 / *id001), todėl kiekviena reikšmė išrašoma pilnai."""

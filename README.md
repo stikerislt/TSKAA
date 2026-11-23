@@ -2,7 +2,7 @@
 
 Go Vilnius Dify chatflow „Viešųjų pirkimų AI agentas v2“: pokalbiu surenka informaciją apie pirkimą, parengia techninės specifikacijos (TS) juodraštį ir per Power Automate sugeneruoja Word dokumentą pagal kainodaros šabloną.
 
-Dabartinė laida: **11-23 nr. 8** (`dist/`). Auditas ir pakeitimų istorija – [`docs/AUDITAS.md`](docs/AUDITAS.md).
+Dabartinė laida: **11-23 nr. 9** (`dist/`). Auditas ir pakeitimų istorija – [`docs/AUDITAS.md`](docs/AUDITAS.md).
 
 ## Kaip įdiegti
 
@@ -20,17 +20,26 @@ Dabartinė laida: **11-23 nr. 8** (`dist/`). Auditas ir pakeitimų istorija – 
 3. Paspauskite **Publish**.
 4. SharePoint šablonų aplanke turi būti `tpl/out/*.docx` šablonai (failų vardai tie patys, kuriuos naudoja Power Automate srautas). Power Automate srautas nekeičiamas.
 
+## Kaip vartotojas gauna Word failą
+
+1. Agentas klausimais surenka informaciją apie pirkimą.
+2. Kai privalomos informacijos pakanka, agentas paklausia: „Informacijos turiu pakankamai. Ar norite pirminį juodraštį gauti Word formatu?“
+3. **taip** – tame pačiame žingsnyje parengiamas juodraštis, sugeneruojamas Word ir pateikiama nuoroda į failą SharePoint'e. **ne** – juodraštis parodomas pokalbyje; Word gaunamas vėliau parašius `generuok`.
+4. `generuok` (arba `word`) bet kuriuo metu baigiasi Word nuoroda tame pačiame žingsnyje, net jei juodraščio dar nėra. Vienintelė išankstinė sąlyga – kainodaros būdas: jei jis nežinomas, agentas paklausia raidėmis a–d ir gavęs atsakymą iš karto sugeneruoja Word.
+
+Kokybės patikra Word generavimo nestabdo – jos pastabos pateikiamos šalia nuorodos.
+
 ## Vartotojo komandos
 
 | Komanda | Kada |
 |---|---|
-| `rašyk juodraštį` | jei dalies informacijos dar nėra, o juodraščio norima iš karto (trūkstamos vietos pažymimos ⚠️) |
+| `generuok` arba `word` | gauti Word dokumentą – nuorodą į failą (veikia ir be „tvirtinu“, ir kai juodraščio dar nėra) |
+| `rašyk juodraštį` | jei dalies informacijos dar nėra, o juodraštį norima pamatyti pokalbyje (trūkstamos vietos pažymimos ⚠️) |
+| `rodyk juodraštį` | parodyti išsaugotą juodraštį pokalbyje |
 | `tvirtinu` | juodraštis tinka |
-| `generuok` arba `word` | gauti Word dokumentą (veikia ir be „tvirtinu“). Jei juodraščio dar nėra – pirmiausia parengiamas juodraštis (tai paaiškinama atsakymo pradžioje), tada reikia dar kartą parašyti `generuok`; jei nežinomas kainodaros būdas, jo klausiama raidėmis a–d |
-| `generuok vis tiek` | generuoti, nors kokybės patikra rado problemų |
 | `naujas pirkimas` | pradėti kitą pirkimą tame pačiame pokalbyje |
 
-Pakeitimai rašomi laisva forma. Juodraštis paprastai parengiamas automatiškai, kai žinomi pagrindiniai dalykai.
+Pakeitimai rašomi laisva forma.
 
 ## Struktūra
 
@@ -44,11 +53,11 @@ Pakeitimai rašomi laisva forma. Juodraštis paprastai parengiamas automatiškai
 | `v2/format_src.py` | Word formatavimas po Power Automate (pastraipos, automatinė numeracija) |
 | `v2/robust_src.py`, `v2/assemble.py` | atsparumas rašybos klaidoms, skaičių ir mėnesių atpažinimas; šablonų sakinių „pirštų atspaudai“ |
 | `v2/pack.py` | `.ifpkg` paketo sudarymas ir griežta patikra (kaip Dify paketo skaitytuvas) |
-| `v2/test_*.py`, `scenarios.py`, `fuzz*.py`, `sim.py`, `verify.py` | testai ir simuliacija (`test_r7.py` – laidų nr. 7–8 atvejai: „word“ be juodraščio, TS pokalbyje, kelios kiekių lentelės) |
+| `v2/test_*.py`, `scenarios.py`, `fuzz*.py`, `sim.py`, `verify.py` | testai ir simuliacija (`test_r7.py` ir `scenarios.py` F–H – laidų nr. 7–9 atvejai: Word klausimas, juodraštis ir Word viename žingsnyje, „word“ be juodraščio, TS pokalbyje, kelios kiekių lentelės) |
 | `tpl/` | Word šablonų paruošimas: `originalai/` → `make.sh` → `out/`; `pa_sim.py` imituoja Power Automate |
 | `fixtures/pa_flow_definition.json` | Power Automate srauto apibrėžtis (testams) |
 | `dist/` | paskutinė pateikta laida (`.ifpkg` importui ir `.yml` peržiūrai) |
-| `docs/AUDITAS.md` | agento auditas: pradinė būklė, spragos, visos peržiūros ir laidų pakeitimai (iki nr. 8), atviri klausimai |
+| `docs/AUDITAS.md` | agento auditas: pradinė būklė, spragos, visos peržiūros ir laidų pakeitimai (iki nr. 9), atviri klausimai |
 
 ## Kaip surinkti ir patikrinti
 
