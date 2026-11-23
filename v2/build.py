@@ -142,7 +142,7 @@ code(S, "Būsena ir sprendimas", C.SPRENDIMAS_CODE,
       var(["conversation", "vartotojo_tekstai"], "vartotojo_tekstai")],
      outs(busena_nauja="string", veiksmas="string", ketinimas="string", truksta="string",
           numatytieji_truksta="string", siulyti_numatytuosius="string", priminti_juodrasti="string", leisti_juodrascio_uzuominas="string", pastabos="string",
-          taisymo_nurodymas="string", word_truksta="string", truksta_zmogui="string", turi_juodrasti="string",
+          taisymo_nurodymas="string", word_truksta="string", jd_ivadas="string", truksta_zmogui="string", turi_juodrasti="string",
           pirkimo_objektas="string", pirkimo_rusis="string",
           kainodara_tipas="string", uzsakymo_modelis="string", skaidymas_i_dalis="string",
           vykdymo_vieta_tipas="string", dokumento_rezimas="string", pirkimo_budas="string",
@@ -189,7 +189,7 @@ for key, rez, src in (("jd", "juodrastis", "juodrastis"), ("t", "taisyti", "tais
     code(N["isk_" + key], "Išskirti: " + rez, C.isskirti_code(rez),
          [var([N[src], "text"], "tekstas"),
           var(["conversation", "ikelto_dokumento_tekstas" if key == "a" else "juodrastis"], "senas"),
-          var([START, "sys.query"], "q"), var([S, "word_truksta"], "word_truksta")],
+          var([START, "sys.query"], "q"), var([S, "word_truksta"], "word_truksta"), var([S, "jd_ivadas"], "ivadas")],
          outs(juodrastis="string", rodyti="string", patvirtinta="boolean"))
     assign(N["as_" + key], "Išsaugoti juodraštį: " + rez,
            [("juodrastis", [N["isk_" + key], "juodrastis"]), ("patvirtinta", [N["isk_" + key], "patvirtinta"])])
@@ -337,9 +337,9 @@ _PAS_NAUJA = ("Jį galėsite peržiūrėti, koreguoti ir papildyti – pakeitimu
 _pas = wf["features"]["opening_statement"]
 assert _pas.count(_PAS_SENA) == 1, "pasisveikinimo tekstas pasikeitė – patikrinkite 3 žingsnį"
 wf["features"]["opening_statement"] = _pas.replace(_PAS_SENA, _PAS_NAUJA)
-LAIDA = "11-23 nr. 7"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
+LAIDA = "11-23 nr. 8"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
 d["app"]["name"] = "Viešųjų pirkimų AI agentas v2 (" + LAIDA + ")"
-d["app"]["description"] = "Laida " + LAIDA + ". Word kuriamas tik iš išsaugoto juodraščio; „generuok“ / „word“ be juodraščio pirmiausia parengia juodraštį."
+d["app"]["description"] = "Laida " + LAIDA + ". Word kuriamas tik iš išsaugoto juodraščio; „generuok“ / „word“ be juodraščio pirmiausia parengia juodraštį ir tai paaiškina."
 if "site" in d:
     d["site"]["title"] = d["app"]["name"]
 

@@ -178,17 +178,28 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
         _panasu(w[i], ("naujas", "nauja"), 1) and w[i + 1] not in ("pirkimo", "pirkimu", "pirkimui")
         and _panasu(w[i + 1], ("pirkimas", "pirkima"), 1)
         for i in range(min(len(w) - 1, 2)))) or w[:3] == ["pradek", "is", "naujo"]
-    # „word“, „word formatu“, „į word“, „docx“ – vartotojas rašo, ko nori gauti; tai ta pati komanda kaip „generuok“
-    kom_word = (not klausimas and not neigimas and 1 <= len(w) <= 5 and
-                any(re.fullmatch(r"word\w{0,2}|docx|doc", x) for x in w) and
-                not any(x in ("ne", "nereikia", "nenoriu", "nebereikia", "palauk", "palaukite", "stop") for x in w))
-    # „rašyk / parenk / paruošk juodraštį“, „parašyk TS“ – atpažįstama kodu, ne tik analizės modeliu
+    # „word“, „word formatu“, „noriu word failo“, „docx“ – ta pati komanda kaip „generuok“. Tik kai žinutėje nėra nieko kito:
+    # „Word ir PDF“, „ataskaita Word formatu“ ar „be word, tik pdf“ yra atsakymas ar faktas juodraščiui, ne komanda.
+    WORD_TARPAI = ("noriu", "noreciau", "norim", "norime", "reikia", "duok", "duokit", "duokite", "atsiusk", "atsiuskite", "pateik",
+                   "pateikite", "gauti", "parsisiusti", "atsisiusti", "i", "failo", "faila", "failas", "failu", "dokumenta",
+                   "dokumento", "dokumentas", "dokumentu", "formatu", "formato", "formata", "formatas", "versija", "versijos",
+                   "nuoroda", "nuorodos", "prasau", "prasom", "man", "mums", "dabar", "jau", "tiesiog", "generuok", "sugeneruok",
+                   "generuokite", "generuoti", "sugeneruoti", "padaryk", "sukurk", "ts", "juodrasti", "juodrascio", "is")
+    yra_word = [bool(re.fullmatch(r"word\w{0,2}|docx|doc", x)) for x in w]
+    kom_word = (not klausimas and not neigimas and 1 <= len(w) <= 6 and any(yra_word)
+                and all(f or x in WORD_TARPAI for f, x in zip(yra_word, w)))
+    # „rašyk / parenk / paruošk juodraštį“, „parašyk TS iš to, ką turi“ – atpažįstama kodu, ne tik analizės modeliu.
+    # Tik gryna komanda: „Parašyk TS biuro kėdėms“ yra užduoties aprašymas (pokalbio pradžia), jį vertina analizės modelis.
     VEIKSM_JD = ("rasyk", "parasyk", "rasykite", "parasykite", "parenk", "parenkite", "parengk", "paruosk", "paruoskite",
                  "sudaryk", "sudarykite", "padaryk", "rengk", "pateik", "kurk", "sukurk")
-    kom_jd = (not klausimas and not neigimas and len(w) <= 6
-              and any(x in VEIKSM_JD or (len(x) >= 5 and _panasu(x, VEIKSM_JD, 1)) for x in w[:3])
-              and any(x in ("ts", "juodrasti", "juodrastis", "juodrascio", "specifikacija", "specifikacijos")
-                      or _panasu(x, ("juodrasti", "specifikacija"), 2) for x in w))
+    JD_ZODZIAI = ("ts", "juodrasti", "juodrastis", "juodrascio", "specifikacija", "specifikacijos", "technine", "technines")
+    JD_TARPAI = ("dabar", "jau", "prasau", "prasom", "tiesiog", "is", "to", "ka", "kas", "turi", "turiu", "turim", "turime",
+                 "turimos", "turimu", "informacijos", "duomenu", "man", "mums", "tada", "pirma", "pirmiausia", "tai", "yra",
+                 "su", "tuo", "kiek", "zinoma", "zinai", "zinau", "pagal")
+    jd_veiksmas = [x in VEIKSM_JD or (len(x) >= 5 and _panasu(x, VEIKSM_JD, 1)) for x in w]
+    jd_objektas = [x in JD_ZODZIAI or (len(x) >= 7 and _panasu(x, ("juodrasti", "specifikacija"), 2)) for x in w]
+    kom_jd = (not klausimas and not neigimas and 2 <= len(w) <= 8 and any(jd_veiksmas[:3]) and any(jd_objektas)
+              and all(v or o or x in JD_TARPAI for v, o, x in zip(jd_veiksmas, jd_objektas, w)))
     if kom_gen or kom_word:
         ketinimas = "generuoti"
     elif kom_tv and juodrastis_yra == "taip":
@@ -385,6 +396,11 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
         taisymo_nurodymas = ("Kainodaros būdas – " + KAIN_PAVADINIMAI.get(kain_atsakyta, kain_atsakyta) + ". Pagal tai sutvarkyk "
                              "3 skyriaus eilutę „Kainodara:“ ir 6.1.1 punktą (sakinį apie maksimalią Sutarties vertę), daugiau nieko nekeisk.")
     truksta_zmogui = ", ".join(TRUMPAI.get(k, t) for k, t in truksta)
+    # vartotojas prašė Word, o gauna juodraštį – tai turi būti paaiškinta atsakymo pradžioje, kitaip atrodo kaip klaida
+    jd_ivadas = ""
+    if ketinimas == "generuoti" and veiksmas in ("juodrastis", "atnaujinti"):
+        jd_ivadas = ("ℹ️ Word failas kuriamas iš juodraščio, o jo dar nebuvo, todėl pirmiausia parengiau juodraštį. "
+                     "Peržiūrėkite jį ir dar kartą parašykite **generuok** – tada gausite nuorodą į Word failą.")
 
     if veiksmas == "patvirtinti":
         patv = True
@@ -426,6 +442,7 @@ def main(raw: str, busena_json: str = "", juodrastis_yra: str = "ne", naujas_dok
         "pastabos": "; ".join(pastabos) + ("" if analize_ok else " (analizės JSON nenuskaitytas)"),
         "taisymo_nurodymas": taisymo_nurodymas,
         "word_truksta": word_truksta,
+        "jd_ivadas": jd_ivadas,
         "truksta_zmogui": truksta_zmogui,
         "turi_juodrasti": "taip" if turi_jd else "ne",
         "pirkimo_objektas": objektas,
@@ -463,7 +480,7 @@ def _dalis(t, zyme):
     return m.group(1).strip() if m else ""
 
 
-def main(tekstas: str, senas: str = "", q: str = "", word_truksta: str = "") -> dict:
+def main(tekstas: str, senas: str = "", q: str = "", word_truksta: str = "", ivadas: str = "") -> dict:
     t = tekstas or ""
     qa = (q or "").lower().translate(str.maketrans("ąčęėįšųūž", "aceeisuuz"))
     trumpinti = bool(re.search(r"ismesk|isimk|pasalink|panaikink|istrink|sutrumpink|trumpiau|isbrauk|nereikia|atsisakyk|nebereikia|sujunk|apjunk", qa))
@@ -500,9 +517,11 @@ def main(tekstas: str, senas: str = "", q: str = "", word_truksta: str = "") -> 
         rodyti = (pak or "") + ("\n\n" + past if past else "") + ("\n\n" + dok if visa else "")
     if ispejimas:
         rodyti = ispejimas + "\n\n" + rodyti
+    if (ivadas or "").strip():  # pvz. paai\u0161kinimas, kod\u0117l vietoje Word failo rodomas juodra\u0161tis
+        rodyti = ivadas.strip()[:600] + "\n\n---\n\n" + rodyti.strip()
     rodyti = rodyti.strip()
-    if len(rodyti) > 78000:  # Dify Code mazgo eilut\u0117s riba ~80 000 simb.
-        rodyti = rodyti[:78000] + "\n\n[\u2026 tekstas sutrumpintas rodymui; visas juodra\u0161tis i\u0161saugotas]"
+    if len(rodyti) > 76000:  # Dify Code mazgo eilut\u0117s riba ~80 000 simb. (lieka vietos pabaigos tekstui)
+        rodyti = rodyti[:76000] + "\n\n[\u2026 tekstas sutrumpintas rodymui; visas juodra\u0161tis i\u0161saugotas]"
     sablono = ("\n\nℹ️ Eilutės „[Šablono …]“ žymi standartinį Go Vilnius šablono tekstą – Word dokumente jis bus įrašytas pilnas. "
                "Visa kita į Word perkeliama pažodžiui, su ta pačia numeracija.") if "[Šablon" in rodyti else ""
     pabaiga = PABAIGA
@@ -536,22 +555,27 @@ BE_TS = ("Techninės specifikacijos tekstą rengiu kaip juodraštį – tik jis 
 _OBJ = re.compile(r"juodrašt|juodrast|\bTS\b|technin\w+ specifikacij", re.I)
 _SIULO = re.compile(r"parengsiu|paruošiu|parašysiu|sugeneruosiu|pateiksiu|galiu\b|galėsiu|galite (pa)?rašyti|parašykite „|rašyk juodraštį|rasyk juodrasti|"
                     r"jei norite|jeigu norite|kai būsite pasiruoš", re.I)
-# modelio sugalvotos komandos („Galite rašyti „generuok““, „pakanka parašyti: „Word““), kai juodraščio dar nėra
-_KOMANDA = re.compile(r"[„\"“']\s*(generuok\w*|word\w*|tvirtinu)\s*[“\"”']|\b(galite|pakanka|užtenka|tiesiog|tereikia)\b[^.!?\n]{0,40}\b(generuok\w*|word\w*)\b", re.I)
 _SVETIMI = re.compile("[\u0530-\u058f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+ ?")
 _SKYRIAI = (r"sąvok|savok", r"pirkimo objekt", r"apimt|kiek", r"vykdymo viet|vieta\b|pristatymo viet", r"reikalavim|aprašym|aprasym",
             r"tvark|termin|pristatym", r"kokyb|trūkum|trukum", r"apmokėjim|apmokejim", r"aplinkosaug", r"skaidym")
 
 
 def _atrodo_kaip_ts(t):
-    # visas TS tekstas pokalbyje (ne klausimai): antraštė arba bent 4 numeruoti skyriai su TS skyrių pavadinimais
-    if len(t) < 1500:
+    # Visas TS tekstas pokalbyje: bent 4 numeruoti skyriai su TS skyrių pavadinimais, tarp pirmo ir paskutinio skyriaus – bent
+    # pusė viso atsakymo, ir bent po 2 skyriais – ištisas tekstas. Klausimų ar kontrolinis sąrašas („1. Apimtis ir kiekiai“,
+    # „2. Vykdymo vieta“ … ir paaiškinimai po jo) bei įkelto dokumento santrauka čia nepatenka.
+    if len(t) < 2000:
         return False
-    if re.search(r"(?im)^\W*techninė specifikacija\W*$", t) and len(t) > 2500:
-        return True
-    ant = [m.group(1) for m in re.finditer(r"(?m)^\s*(?:#+\s*)?\**\d{1,2}\.\s+([^\n?]{3,90})$", t)]
-    temos = {i for x in ant for i, p in enumerate(_SKYRIAI) if re.search(p, x, re.I)}
-    return len(t) > 3000 and len(ant) >= 4 and len(temos) >= 4
+    ant = [(m.start(), m.group(1)) for m in re.finditer(r"(?m)^\s*(?:#+\s*)?\**\d{1,2}\.\s+([^\n?]{3,90})$", t)]
+    ts_ant = [(p, x) for p, x in ant if any(re.search(pat, x, re.I) for pat in _SKYRIAI)]
+    temos = {i for _, x in ts_ant for i, pat in enumerate(_SKYRIAI) if re.search(pat, x, re.I)}
+    if len(ts_ant) < 4 or len(temos) < 4:
+        return False
+    poz = [p for p, _ in ant] + [len(t)]
+    pradzios = {p for p, _ in ts_ant}
+    su_tekstu = sum(1 for a, b in zip(poz, poz[1:]) if a in pradzios and b - a >= 300)
+    tarp = ts_ant[-1][0] - ts_ant[0][0]
+    return su_tekstu >= 2 and tarp >= 0.5 * len(t)
 
 
 def main(tekstas: str = "", priminti: str = "ne", leisti: str = "taip", turi_jd: str = "taip", truksta: str = "") -> dict:
@@ -564,17 +588,8 @@ def main(tekstas: str = "", priminti: str = "ne", leisti: str = "taip", turi_jd:
     t = re.sub(r"[ \t]*\([^()\n]*\b[a-z]{3,}_[a-z_]{2,}\b[^()\n]*\)", "", t)
     # 2) kitų rašmenų intarpai (modelio klaida, pvz. armėniškas žodis lietuviškame sakinyje)
     t = _SVETIMI.sub("", t)
-    # 3) kol juodraščio nėra – jokių „generuok“ / „Word“ komandų (Word kuriamas tik iš juodraščio)
-    if turi_jd != "taip":
-        eil = []
-        for ln in t.split("\n"):
-            if _KOMANDA.search(ln):
-                sak = [x for x in re.split(r"(?<=[.!?…])\s+", ln) if not _KOMANDA.search(x)]
-                ln = " ".join(sak)
-                if not ln.strip():
-                    continue
-            eil.append(ln)
-        t = re.sub(r"\n{3,}", "\n\n", "\n".join(eil)).strip()
+    # 3) (sakiniai su „generuok“ ar „Word“ nešalinami: be juodraščio šios komandos dabar parengia juodraštį, o šalinimas
+    #    sugadindavo atsakymus į klausimus, pvz. „kaip gauti Word failą?“)
     # 4) atsakymo pabaigos pasiūlymai rašyti juodraštį, kai tam dar ne laikas (trūksta pagrindinių duomenų)
     if leisti != "taip":
         eil = t.split("\n")

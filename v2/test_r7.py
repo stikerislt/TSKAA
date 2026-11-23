@@ -63,17 +63,31 @@ for q, an, lauk in [("ar galima word?", "klausimas", "pokalbis"), ("ne word, dar
                     ("Rezultatai pateikiami Word formatu ir santrauka PPT formatu.", "informacija", "taisyti")]:
     r = S(q, an, jd="TECHNINĖ SPECIFIKACIJA ...")
     check(r["veiksmas"] == lauk, "„%s“ -> %s, gauta %s" % (q, lauk, r["veiksmas"]))
+# atsakymai ir faktai, kuriuose tik paminėtas Word (ne komanda): su juodraščiu – taisymas, be jo – pokalbis, ne Word ir ne juodraštis
+for q in ("Word ir PDF", "ataskaita Word formatu", "word, excel", "pdf ir word", "rezultatai word formatu", "be word, tik pdf",
+          "ataskaitą pateikti docx", "doc ir pdf", "4.9.4 punkte vietoj Word – PDF"):
+    r = S(q, "taisyti", jd="TECHNINĖ SPECIFIKACIJA ...")
+    check(r["veiksmas"] == "taisyti", "„%s“ su juodraščiu -> taisyti (faktas, ne komanda), gauta %s" % (q, r["veiksmas"]))
+    r = S(q, "informacija", BE_KAIN, atn={"rezultato_reikalavimai": q})
+    check(r["veiksmas"] == "pokalbis" and r["ketinimas"] == "informacija", "„%s“ be juodraščio -> pokalbis, gauta %s" % (q, r["veiksmas"]))
 # nežinoma, ką perka – pokalbis (paklausti)
 r = S("word", "generuoti", {})
 check(r["veiksmas"] == "pokalbis" and "ką perka" in r["pastabos"], "Word be pirkimo objekto -> pokalbis su pastaba")
 
 # ---------- 2. „rašyk / parenk juodraštį“ atpažįstama kodu ----------
-for q in ("rašyk juodraštį", "parenk juodrašti", "paruosk TS", "parašyk specifikaciją", "rasyk juodrasti prasau", "parenkite juodraštį"):
+for q in ("rašyk juodraštį", "parenk juodrašti", "paruosk TS", "parašyk specifikaciją", "rasyk juodrasti prasau", "parenkite juodraštį",
+          "parašyk juodraštį iš to ką turi", "parenk TS dabar", "paruošk techninę specifikaciją", "rašyk juodraštį iš turimos informacijos"):
     r = S(q, "kita", BE_KAIN)
     check(r["ketinimas"] == "rasyti_juodrasti" and r["veiksmas"] == "juodrastis", "„%s“ -> juodrastis, gauta %s/%s" % (q, r["ketinimas"], r["veiksmas"]))
-for q in ("juodraštis atrodo gerai", "ar galite parašyti juodraštį?", "nerašyk dar juodraščio"):
+for q in ("juodraštis atrodo gerai", "ar galite parašyti juodraštį?", "nerašyk dar juodraščio",
+          # užduoties aprašymas pokalbio pradžioje arba pataisymas – ne komanda „rašyk juodraštį“
+          "Parašyk TS biuro kėdėms", "Paruošk specifikaciją kavos aparatui", "sukurk techninę specifikaciją renginiui",
+          "Parenk juodraštį valymo paslaugoms", "pateik TS pavyzdį", "padaryk juodraštį trumpesnį"):
     r = S(q, "kita", BE_KAIN)
     check(r["ketinimas"] != "rasyti_juodrasti", "„%s“ nėra komanda (gauta %s)" % (q, r["ketinimas"]))
+# pirmoji žinutė „Parašyk TS biuro kėdėms“: pradedami klausimai, juodraštis iš karto nerašomas
+r = S("Parašyk TS biuro kėdėms", "informacija", {}, atn={"pirkimo_objektas": "biuro kėdės", "pirkimo_rusis": "prekes"})
+check(r["veiksmas"] == "pokalbis" and "kainodaros būdas" in r["truksta_zmogui"], "pirma žinutė su užduotimi -> pokalbis (klausimai), gauta " + r["veiksmas"])
 
 # ---------- 3. Atsakymas raide į kainodaros klausimą ----------
 st = dict(BE_KAIN, _klausta="kainodara_tipas")
@@ -94,8 +108,14 @@ r2 = S("c\n3\na", "informacija", json.loads(r1["busena_nauja"]), atn={"sutarties
 check(r2["veiksmas"] == "pokalbis" and "kainodaros būdas" in r2["truksta_zmogui"], "trūksta kainodaros – pokalbis, žinoma, ko trūksta")
 r3 = S("generuok", "generuoti", json.loads(r2["busena_nauja"]))
 check(r3["veiksmas"] == "juodrastis" and r3["word_truksta"].startswith("Word failui dar reikia kainodaros"), "„generuok“ -> juodraštis + kainodaros klausimas")
+check(r3["jd_ivadas"].startswith("ℹ️ Word failas kuriamas iš juodraščio") and "**generuok**" in r3["jd_ivadas"], "paaiškinama, kodėl vietoje Word rodomas juodraštis")
+check(S("word", "kita", PILNA)["jd_ivadas"] and not S("rašyk juodraštį", "kita", PILNA)["jd_ivadas"]
+      and not S("word", "kita", PILNA, jd="JD")["jd_ivadas"] and not S("pakeisk 5.1 punktą", "taisyti", PILNA, jd="JD")["jd_ivadas"],
+      "paaiškinimas tik kai prašyta Word, o juodraščio nebuvo")
 x = isk_jd(tekstas="<<<DOKUMENTAS>>>\nTECHNINĖ SPECIFIKACIJA\n1. SĄVOKOS\n1.1. Užsakovas – VšĮ Go Vilnius.", senas="", q="generuok",
-           word_truksta=r3["word_truksta"])
+           word_truksta=r3["word_truksta"], ivadas=r3["jd_ivadas"])
+check(x["rodyti"].startswith("ℹ️ Word failas kuriamas iš juodraščio") and x["rodyti"].index("TECHNINĖ") > x["rodyti"].index("ℹ️")
+      and not x["juodrastis"].startswith("ℹ️"), "paaiškinimas atsakymo pradžioje, į išsaugotą juodraštį nepatenka")
 check(x["juodrastis"].startswith("TECHNINĖ") and "a. Fiksuoti įkainiai" in x["rodyti"] and "d. Išlaidų atlyginimas" in x["rodyti"]
       and "**tvirtinu**" not in x["rodyti"] and "**generuok**" in x["rodyti"], "juodraščio pabaigoje – kainodaros klausimas raidėmis")
 r4 = S("a", "kita", json.loads(r3["busena_nauja"]), jd=x["juodrastis"])
@@ -122,15 +142,26 @@ KL = ("Supratau: numatoma pirkimo vertė – 90 000 Eur be PVM.\n\nKad galėčia
 v = valyti(tekstas=KL, priminti="taip", leisti="ne", turi_jd="ne", truksta="kainodaros būdas")
 check(v["tekstas"].startswith("Supratau: numatoma") and "Koks pristatymo terminas" in v["tekstas"], "ilgi klausimai nelaikomi TS tekstu")
 check("Dar nežinoma: kainodaros būdas." in v["tekstas"] and v["tekstas"].endswith("pažymėsiu ⚠️."), "priminime nurodoma, ko trūksta")
-v = valyti(tekstas="Supratau: laikotarpis 36 mėn., pristatymas per 3 darbo dienas.\n\nGalite rašyti „generuok“.", priminti="ne", leisti="taip", turi_jd="ne", truksta="")
-check(v["tekstas"] == "Supratau: laikotarpis 36 mėn., pristatymas per 3 darbo dienas.", "be juodraščio sugalvota komanda „generuok“ pašalinama: " + v["tekstas"])
+# sakiniai su „generuok“ / „Word“ nešalinami (be juodraščio šios komandos parengia juodraštį); atsakymai į klausimus lieka sveiki
 v = valyti(tekstas="Supratau: laikotarpis 36 mėn.\n\nGalite rašyti „generuok“.", priminti="ne", leisti="taip", turi_jd="ne", truksta="kainodaros būdas")
-check(v["tekstas"].startswith("Supratau: laikotarpis 36 mėn.\n\nDar nežinoma: kainodaros būdas.") and "„generuok“" not in v["tekstas"],
+check(v["tekstas"].startswith("Supratau: laikotarpis 36 mėn.\n\nGalite rašyti „generuok“.\n\nDar nežinoma: kainodaros būdas."),
       "atsakymas be klausimo – kodas nurodo, ko trūksta ir ką rašyti: " + v["tekstas"])
 v = valyti(tekstas="Koks kainodaros būdas?", priminti="ne", leisti="taip", turi_jd="ne", truksta="kainodaros būdas")
 check(v["tekstas"] == "Koks kainodaros būdas?", "kai modelis klausia pats – nieko nepridedama")
-v = valyti(tekstas="Atsakymas į klausimą. Jei norite Word formato, pakanka parašyti: „Word“.", priminti="ne", leisti="taip", turi_jd="ne", truksta="")
-check(v["tekstas"] == "Atsakymas į klausimą.", "„pakanka parašyti Word“ pašalinama: " + v["tekstas"])
+for leisti in ("taip", "ne"):
+    ats = "Pirmiausia parengsiu juodraštį. Kai jis bus parengtas, parašykite „generuok“ – gausite Word failo nuorodą."
+    v = valyti(tekstas=ats, priminti="ne", leisti=leisti, turi_jd="ne", truksta="")
+    check(v["tekstas"] == ats, "atsakymas į „kaip gauti Word?“ nesugadinamas (leisti=%s): %s" % (leisti, v["tekstas"]))
+# kontrolinis sąrašas be klaustukų ir įkelto dokumento santrauka – ne TS tekstas
+SAR = ("Supratau: perkate renginio organizavimo paslaugas.\n\nParašykite, ką tiksliai turi gauti Užsakovas:\n\n"
+       "1. Pirkimo objekto apimtis ir kiekiai\n   Pvz.: kiek renginių.\n2. Reikalavimai dalyviams ir pranešėjams\n   Pvz.: kas kviečia.\n"
+       "3. Vykdymo vieta ir techninis aprūpinimas\n   Pvz.: kas parenka salę.\n4. Terminai ir etapai\n   Pvz.: iki kada.\n"
+       "5. Kokybės reikalavimai ir trūkumų šalinimas\n6. Apmokėjimo sąlygos\n\n" + "Paaiškinimas apie kainodaros variantus ir vertės skaičiavimą. " * 45)
+v = valyti(tekstas=SAR, priminti="ne", leisti="ne", turi_jd="ne", truksta="")
+check(v["tekstas"].startswith("Supratau: perkate") and "6. Apmokėjimo sąlygos" in v["tekstas"], "kontrolinis sąrašas nelaikomas TS tekstu")
+DOK = "Jūsų pavyzdyje nurodyta:\n\nTechninė specifikacija\n\n" + "- Reikalavimas apie dalyvius ir vietą. " * 80
+v = valyti(tekstas=DOK, priminti="ne", leisti="taip", turi_jd="ne", truksta="")
+check(v["tekstas"].startswith("Jūsų pavyzdyje"), "įkelto dokumento santrauka nelaikoma TS tekstu")
 v = valyti(tekstas="Pakeitimas įrašytas. Word failui parašykite „generuok“.", priminti="ne", leisti="taip", turi_jd="taip", truksta="")
 check("„generuok“" in v["tekstas"], "su juodraščiu nuoroda į „generuok“ paliekama")
 v = valyti(tekstas="Rezultatai pateikiami Word formatu – tai įrašysiu į 4 skyrių.", priminti="ne", leisti="taip", turi_jd="ne", truksta="")

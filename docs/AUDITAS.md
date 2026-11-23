@@ -1,6 +1,6 @@
 # „Viešųjų pirkimų AI agento“ (Dify) auditas
 
-> Eksportuota iš Claude audito dokumento 2026-11-23 (versija 72). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
+> Eksportuota iš Claude audito dokumento 2026-11-23 (versija 73). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
 
 Atvejis: Startuolių apžvalgos paslaugos · Nov 5, 2026 · @IT
 
@@ -279,6 +279,26 @@ Pasisveikinime komanda „generuok“ papildyta: „(arba „word“) … Jei ju
 **Nepatikrinta.** Realaus modelio elgesys su naujomis prompto taisyklėmis (ar jis pats paklaus kainodaros) ir tai, kaip tikras Power Automate užpildo dalių eilutes be eilės numerio – imitacijoje jos rodomos teisingai.
 
 **Liko atvira (turinio klausimas).** Vartotojas prašė agentūros DPS struktūros: 7 skyriai, kiekvienai daliai atskira lentelė, pagrindimas pirkimo specialistui ir atskiras \[ĮRAŠYTI\] vietų sąrašas. Word šablonas – Go Vilnius 8 skyrių, todėl juodraštis rašomas pagal jį, o pagrindimas pirkimo specialistui patektų į 4 skyrių, kurį mato tiekėjai. Jei agentūros DPS formato reikia dažnai, reikia atskiro šablono ir Power Automate šakos.
+
+### Aštuntoji peržiūra: laidos nr. 7 patikra (laida nr. 8)
+
+Laidos nr. 7 pakeitimai peržiūrėti dar kartą: perskaitytas visas pakeitimų skirtumas ir išbandyti atvejai, kurių testai netikrino. Pagrindinis taisymas teisingas – „generuok“ ir „word“ be juodraščio parengia juodraštį, o Word kuriamas tik iš jo. Rastos penkios klaidos, visos ištaisytos.
+
+| Klaida laidoje nr. 7 | Kas nutikdavo | Taisymas |
+| --- | --- | --- |
+| „word“ komanda atpažįstama bet kurioje trumpoje žinutėje su žodžiu „word“ | „Word ir PDF“, „ataskaita Word formatu“, „be word, tik pdf“ paleisdavo Word generavimą arba juodraštį, nors tai atsakymas ar faktas | Komanda – tik kai žinutėje nėra nieko kito („word“, „noriu word failo“, „docx“) |
+| „rašyk juodraštį“ atpažinimas apėmė ir užduoties aprašymą | Pirmoji žinutė „Parašyk TS biuro kėdėms“ iš karto parengdavo juodraštį, praleidžiant visus klausimus | Komanda – tik gryna („rašyk juodraštį“, „parašyk TS iš to, ką turi“); kitus atvejus, kaip anksčiau, vertina analizės modelis |
+| Parašius „generuok“ be juodraščio, juodraštis rodomas be paaiškinimo | Vartotojui tai atrodo kaip ta pati klaida: prašė Word, gavo tekstą | Atsakymo pradžioje kodas paaiškina, kad Word kuriamas iš juodraščio, ir prašo dar kartą parašyti „generuok“ |
+| Pokalbio filtras šalino sakinius su „generuok“ ar „Word“, kol juodraščio nėra | Sugadindavo atsakymus į klausimus, pvz. „kaip gauti Word failą?“ | Šalinimo nebėra – po maršrutizavimo pataisymo šios komandos be juodraščio nebėra klaidingos |
+| „TS tekstas pokalbyje“ atpažinimas per platus | Ilgas kontrolinis klausimų sąrašas ar įkelto dokumento santrauka būdavo pakeičiami paaiškinimu, ir vartotojas klausimų nepamatydavo | Reikalaujama, kad tekstas būtų tarp TS skyrių antraščių ir po bent dviem iš jų būtų ištisas tekstas; praneštas atvejis tebeatpažįstamas |
+
+Taip pat pašalintas prieštaravimas pokalbio prompte: viena taisyklė liepė, paklausus apie Word, nurodyti „rašyk juodraštį“, kita – šios komandos neminėti.
+
+**Patikra.** Visi testai praeina, įskaitant 268 laidos nr. 7 ir nr. 8 patikras; kiekvienai rastai klaidai pridėtas testas. Praneštas pokalbio tekstas (TS, parašytas pokalbyje) tebeatpažįstamas su paprastomis, „##“ ir paryškintomis antraštėmis.
+
+**Likęs kompromisas.** Vien „Word formatu“ laikoma komanda, nors gali būti atsakymas į klausimą apie rezultatų formatą. Pasirinkta komanda, nes priešinga klaida grąžintų pradinę problemą; klaidos kaina – per anksti parengtas juodraštis arba Word be vieno pataisymo.
+
+**Nepatikrinta** – kaip ir anksčiau: realaus modelio elgesys Dify aplinkoje ir tikro Power Automate lentelės eilutės be eilės numerio.
 
 ## 2. Darbo eigos žemėlapis
 
