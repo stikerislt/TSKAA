@@ -142,7 +142,8 @@ code(S, "Būsena ir sprendimas", C.SPRENDIMAS_CODE,
       var(["conversation", "vartotojo_tekstai"], "vartotojo_tekstai")],
      outs(busena_nauja="string", veiksmas="string", ketinimas="string", truksta="string",
           numatytieji_truksta="string", siulyti_numatytuosius="string", priminti_juodrasti="string", leisti_juodrascio_uzuominas="string", pastabos="string",
-          taisymo_nurodymas="string", pirkimo_objektas="string", pirkimo_rusis="string",
+          taisymo_nurodymas="string", word_truksta="string", truksta_zmogui="string", turi_juodrasti="string",
+          pirkimo_objektas="string", pirkimo_rusis="string",
           kainodara_tipas="string", uzsakymo_modelis="string", skaidymas_i_dalis="string",
           vykdymo_vieta_tipas="string", dokumento_rezimas="string", pirkimo_budas="string",
           kb_uzklausa="string", reikia_paieskos="boolean", ignoruoti_patikra="boolean",
@@ -175,7 +176,8 @@ ifelse(N["veiksmas"], "Veiksmas?", [
 llm(N["pokalbis"], "LLM Pokalbis", P.POKALBIS, temp=0.3, memory=10)
 code(N["valyti"], "Sutvarkyti atsakymą", C.VALYTI_CODE,
      [var([N["pokalbis"], "text"], "tekstas"), var([S, "priminti_juodrasti"], "priminti"),
-      var([S, "leisti_juodrascio_uzuominas"], "leisti")],
+      var([S, "leisti_juodrascio_uzuominas"], "leisti"), var([S, "turi_juodrasti"], "turi_jd"),
+      var([S, "truksta_zmogui"], "truksta")],
      outs(tekstas="string"))
 answer(N["ans_pokalbis"], "Atsakymas: pokalbis", "{{#%s.tekstas#}}" % N["valyti"])
 
@@ -187,7 +189,7 @@ for key, rez, src in (("jd", "juodrastis", "juodrastis"), ("t", "taisyti", "tais
     code(N["isk_" + key], "Išskirti: " + rez, C.isskirti_code(rez),
          [var([N[src], "text"], "tekstas"),
           var(["conversation", "ikelto_dokumento_tekstas" if key == "a" else "juodrastis"], "senas"),
-          var([START, "sys.query"], "q")],
+          var([START, "sys.query"], "q"), var([S, "word_truksta"], "word_truksta")],
          outs(juodrastis="string", rodyti="string", patvirtinta="boolean"))
     assign(N["as_" + key], "Išsaugoti juodraštį: " + rez,
            [("juodrastis", [N["isk_" + key], "juodrastis"]), ("patvirtinta", [N["isk_" + key], "patvirtinta"])])
@@ -330,14 +332,14 @@ _PAS_NAUJA = ("Jį galėsite peržiūrėti, koreguoti ir papildyti – pakeitimu
               "„rašyk juodraštį“ – jei dalies informacijos dar neturite, o juodraščio norite iš karto. "
               "Trūkstamos vietos bus pažymėtos ⚠️.\n"
               "„tvirtinu“ – kai juodraštis tinka.\n"
-              "„generuok“ – kai norite gauti Word dokumentą.\n"
+              "„generuok“ (arba „word“) – kai norite gauti Word dokumentą. Jei juodraščio dar nėra, pirmiausia bus parengtas juodraštis.\n"
               "„naujas pirkimas“ – kai norite pradėti kitą pirkimą tame pačiame pokalbyje.")
 _pas = wf["features"]["opening_statement"]
 assert _pas.count(_PAS_SENA) == 1, "pasisveikinimo tekstas pasikeitė – patikrinkite 3 žingsnį"
 wf["features"]["opening_statement"] = _pas.replace(_PAS_SENA, _PAS_NAUJA)
-LAIDA = "11-11 nr. 6"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
+LAIDA = "11-23 nr. 7"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
 d["app"]["name"] = "Viešųjų pirkimų AI agentas v2 (" + LAIDA + ")"
-d["app"]["description"] = "Laida " + LAIDA + ". Juodraštis į Word perkeliamas pažodžiui; priminimą apie juodraštį valdo kodas."
+d["app"]["description"] = "Laida " + LAIDA + ". Word kuriamas tik iš išsaugoto juodraščio; „generuok“ / „word“ be juodraščio pirmiausia parengia juodraštį."
 if "site" in d:
     d["site"]["title"] = d["app"]["name"]
 
@@ -392,12 +394,26 @@ _pc = _pc.replace(_fn_old, """                elif not flatten_note:
 _old = """                if not parts:
                     parts.append("""
 assert _pc.count(_old) == 1
-_BY["1778300000001"]["code"] = _pc.replace(_old, """                if not parts and sc == 0 and not raw:
+_pc = _pc.replace(_old, """                if not parts and sc == 0 and not raw and not (pa_flow_url or "").strip():
+                    parts.append(
+                        "Nenustatytas Power Automate srauto adresas: Dify programos aplinkos kintamasis PA_FLOW_URL tuščias. "
+                        "Administratorius turi jį įrašyti (Env) ir paspausti Publish – tada vėl parašykite **generuok**."
+                    )
+                if not parts and sc == 0 and not raw:
                     parts.append(
                         "Power Automate neatsakė laiku arba buvo nepasiekiamas. Prieš kartodami **generuok** "
                         "patikrinkite SharePoint aplanką – dokumentas galėjo būti sukurtas."
                     )
 """ + _old)
+# PA_FLOW_URL perduodamas tik tam, kad būtų galima pasakyti, jog jis neįrašytas (reikšmė niekur nerodoma)
+_sig_old = """    graph_ssl_verify: str = "",
+) -> dict:"""
+assert _pc.count(_sig_old) == 1, _pc.count(_sig_old)
+_pc = _pc.replace(_sig_old, """    graph_ssl_verify: str = "",
+    pa_flow_url: str = "",
+) -> dict:""")
+_BY["1778300000001"]["code"] = _pc
+_BY["1778300000001"]["variables"].append({"value_selector": ["env", "PA_FLOW_URL"], "value_type": "string", "variable": "pa_flow_url"})
 # Dify Code mazgo išvesties eilutės riba ~80 000 simb. – paieškos tekstai apkarpomi
 def _cap(nid, old, new):
     c = _BY[nid]["code"]

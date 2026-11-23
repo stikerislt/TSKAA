@@ -1,6 +1,6 @@
 # „Viešųjų pirkimų AI agento“ (Dify) auditas
 
-> Eksportuota iš Claude audito dokumento 2026-11-16 (versija 71). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
+> Eksportuota iš Claude audito dokumento 2026-11-23 (versija 72). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
 
 Atvejis: Startuolių apžvalgos paslaugos · Nov 5, 2026 · @IT
 
@@ -252,6 +252,33 @@ Perskaitytas visas pokalbis (38 agento atsakymai, 10:38–16:10, apie 635 tūkst
 - Klaidos pranešimas, kai `PA_FLOW_URL` neįrašytas, turėtų tai ir sakyti.
 - Pirminiame pasisveikinime minimas „skaidymas į dalis“ kaip pagrindinis klausimas ir neminima pirkimo vertė, nors agentas klausia atvirkščiai.
 - Word generuojamas tik nurodžius kainodarą; Išlaidų atlyginimo šablone tebėra „\_\_\_“ tuščios vietos.
+
+### Septintoji peržiūra: „word“ vietoje Word failo grąžino tekstą (laida nr. 7)
+
+Atvejis – programinės įrangos licencijų nuomos TS, 12 dalių. Vartotojas parašė „generuok“, vėliau „word“, ir abu kartus pokalbyje gavo visą TS tekstą, o ne nuorodą į Word failą SharePoint'e.
+
+**Priežastis** (atkurta perleidžiant tą pačią eigą per kodo mazgus). Word failas kuriamas tik iš išsaugoto juodraščio. Kol trūko bent vieno privalomo duomens – greičiausiai kainodaros būdo, nes pirkimo apraše jis nenurodytas – „generuok“ be juodraščio buvo nukreipiamas į pokalbį. Pokalbio modelis, užuot paklausęs trūkstamo dalyko, parašė visą TS tekstą. Tas tekstas niekur neišsaugomas, todėl Word nebuvo iš ko sukurti. Modelis pats sugalvojo komandą „Word“, kurios kodas neatpažino, ir viskas pasikartojo. Per tris atsakymus modelis nė karto nepaklausė trūkstamo dalyko – klausė apie vartotojo tekste paliktas \[ĮRAŠYTI\] vietas.
+
+| Spraga | Taisymas (kodu) |
+| --- | --- |
+| „generuok“ be juodraščio, kai trūksta duomenų, nukreipiamas į pokalbį | Parengiamas juodraštis, trūkstamos vietos pažymimos ⚠️. Pokalbis – tik kai nežinoma, ką perkama |
+| „word“, „Word formatu“, „docx“ neatpažįstami; kai juodraštis yra, „word“ galėjo jį perrašyti | Atpažįstami kaip „generuok“ (iki 5 žodžių, ne klausimas, be neigimo) |
+| „rašyk / parenk / paruošk juodraštį“ atpažindavo tik analizės modelis | Atpažįstama kodu, ir su rašybos klaidomis |
+| Be kainodaros Word nesugeneruojamas, bet niekas aiškiai to nepaklausia | Po juodraščio kodas klausia raidėmis a–d; atsakymą „a“ supranta be modelio ir pataiso juodraščio kainodaros eilutę |
+| Pokalbyje parašomas visas TS tekstas | Promptas tai draudžia; jei vis tiek parašo, kol juodraščio nėra – kodas tekstą pakeičia paaiškinimu |
+| Modelio sugalvotos komandos („Galite rašyti „generuok““, „pakanka parašyti „Word““), kol juodraščio nėra | Kodas jas pašalina |
+| Atsakymas be klausimo, nors dar trūksta duomenų | Kodas prideda, ko dar trūksta ir ką rašyti; priminime taip pat išvardijama, ko trūksta |
+| Kelios kiekių lentelės (po vieną kiekvienai daliai): į Word pateko tik pirmoji, papildomi stulpeliai dingo be pranešimo | Visos kiekių lentelės sujungiamos į vieną Word lentelę su dalių eilutėmis; papildomi stulpeliai prijungiami prie pavadinimo |
+| \[ĮRAŠYTI\] vietos neskaičiuojamos pranešime po Word | Skaičiuojamos kartu su ⚠️ |
+| Kai `PA_FLOW_URL` tuščias, rodoma „Power Automate neatsakė laiku“ | Atskiras pranešimas, kad kintamasis neįrašytas |
+
+Pasisveikinime komanda „generuok“ papildyta: „(arba „word“) … Jei juodraščio dar nėra, pirmiausia bus parengtas juodraštis.“ Taip išspręsti ir du šeštosios peržiūros atviri klausimai: „rašyk juodraštį“ atpažinimas ir klaidinantis pranešimas be `PA_FLOW_URL`.
+
+**Patikra.** Tas pats pokalbis perleistas per kodo mazgus: „generuok“ → juodraštis su kainodaros klausimu → „a“ → kainodara įrašyta → „word“ → Word generavimas. Nauji testai (234 patikros) ir visi ankstesni testai praeina, įskaitant Connect2. Kelių dalių kiekių lentelė patikrinta su tikru Word šablonu ir Power Automate imitacija.
+
+**Nepatikrinta.** Realaus modelio elgesys su naujomis prompto taisyklėmis (ar jis pats paklaus kainodaros) ir tai, kaip tikras Power Automate užpildo dalių eilutes be eilės numerio – imitacijoje jos rodomos teisingai.
+
+**Liko atvira (turinio klausimas).** Vartotojas prašė agentūros DPS struktūros: 7 skyriai, kiekvienai daliai atskira lentelė, pagrindimas pirkimo specialistui ir atskiras \[ĮRAŠYTI\] vietų sąrašas. Word šablonas – Go Vilnius 8 skyrių, todėl juodraštis rašomas pagal jį, o pagrindimas pirkimo specialistui patektų į 4 skyrių, kurį mato tiekėjai. Jei agentūros DPS formato reikia dažnai, reikia atskiro šablono ir Power Automate šakos.
 
 ## 2. Darbo eigos žemėlapis
 

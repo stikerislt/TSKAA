@@ -271,7 +271,7 @@ def _stulpeliai(antraste):
             ix["mat"] = i
         elif re.search(r"reiksm|rodikl|minimal|vert", a) and "reiksme" not in ix:
             ix["reiksme"] = i
-        elif re.search(r"pavadin|paslaug|prek|reikalav|parametr|savyb|tema|objekt|pozicij|darb", a) and "pav" not in ix:
+        elif re.search(r"pavadin|paslaug|prek|produkt|licencij|reikalav|parametr|savyb|tema|objekt|pozicij|darb", a) and "pav" not in ix:
             ix["pav"] = i
     return ix
 
@@ -299,8 +299,8 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
     S = SALIS.get(rusis, SALIS["paslaugos"])
     kt = tip["kainodara_tipas"]
     if not kt:
-        klaidos.append("Nenurodytas kainodaros būdas (fiksuota kaina, fiksuoti įkainiai, kintamas įkainis ar išlaidų atlyginimas) – "
-                       "parašykite, kaip bus skaičiuojama kaina.")
+        klaidos.append("Nenurodytas kainodaros būdas – parašykite vieną raidę: a. Fiksuoti įkainiai; b. Fiksuota kaina; "
+                       "c. Kintamas įkainis; d. Išlaidų atlyginimas.")
 
     pavadinimas, sek, izanga = _skaidyti(juodrastis)
     if not sek and izanga:  # juodraštis be atpažįstamų skyrių – visas tekstas keliamas į aprašymą, kad niekas nedingtų
@@ -406,8 +406,28 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
     # ---- 3. Objektas ir kiekiai + kainodara ----
     kiek_el = _elementai(sum([l for _, l in grupes.get("kiekiai", [])], []))
     prekes, kain = [], []
-    pirma_lentele = True
-    for e in kiek_el:
+    # kiekių lentelės: pirmoji visada; kitos – jei jų antraštė turi pavadinimą ir kiekį (pvz. atskira lentelė kiekvienai pirkimo daliai).
+    # Kitokia lentelė (pvz. įkainių, kurią pildo Tiekėjas) Word šablone vietos neturi ir perkeliama eilutėmis į kainodaros bloką.
+    kiekiu_idx, etiketes, pirma_ant = [], set(), None
+    for i, e in enumerate(kiek_el):
+        if "tbl" in e and e["tbl"]:
+            ant0 = e["tbl"][0] if _ar_antraste(e["tbl"][0]) else None
+            ix0 = _stulpeliai(ant0) if ant0 else {}
+            if not kiekiu_idx:
+                pirma_ant = [_ascii(x) for x in ant0] if ant0 else None
+            if (not kiekiu_idx or ("pav" in ix0 and "kiek" in ix0)
+                    or (ant0 and pirma_ant and [_ascii(x) for x in ant0] == pirma_ant)):
+                kiekiu_idx.append(i)
+                pr = kiek_el[i - 1] if i > 0 else None
+                if pr and "t" in pr and (pr["t"].rstrip().endswith(":") or re.match(r"^\d+\s*dal", _ascii(pr["t"]))) \
+                        and not re.match(r"^(perkam|pirkimo objekta sudaro)", _ascii(pr["t"])) and not _sablono(pr["t"]):
+                    etiketes.add(i - 1)
+    if len(kiekiu_idx) < 2:
+        etiketes = set()  # viena lentelė – grupių eilučių nereikia
+    for i, e in enumerate(kiek_el):
+        if i in etiketes:
+            prekes.append({"prek_eil": " ", "prek_pavadinimas": e["t"].rstrip().rstrip(":"), "prek_kiekis": " ", "prek_matas": " "})
+            continue
         if "tbl" in e:
             rows = e["tbl"]
             if not rows:
@@ -415,10 +435,9 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
             ant = rows[0] if _ar_antraste(rows[0]) else None
             ix = _stulpeliai(ant) if ant else {}
             duom = rows[1:] if ant else rows
-            if pirma_lentele:
-                pirma_lentele = False
+            if i in kiekiu_idx:
                 for r in duom:
-                    kiti = [i for i in range(len(r)) if i != ix.get("nr", -1)]
+                    kiti = [j for j in range(len(r)) if j != ix.get("nr", -1)]
                     if "nr" not in ix and len(r) >= 3 and re.match(r"^\d+\.?$", r[0]):
                         kiti = list(range(1, len(r)))
                     ip = ix.get("pav", kiti[0] if kiti else 0)
@@ -427,10 +446,20 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
                     pv = r[ip] if 0 <= ip < len(r) else ""
                     if not pv or re.match(r"^(viso|iš viso|is viso|suma)\b", pv, re.I):
                         continue
-                    prekes.append({"prek_eil": str(len(prekes) + 1) + ".", "prek_pavadinimas": pv,
+                    # stulpeliai, kuriems Word lentelėje vietos nėra (planas, laikotarpis, data…) – prie pavadinimo, kad niekas nedingtų
+                    naud = {ip, ik, im, ix.get("nr", -1)} | ({0} if "nr" not in ix and len(r) >= 3 and re.match(r"^\d+\.?$", r[0]) else set())
+                    kitos = []
+                    for j, c in enumerate(r):
+                        if j in naud or not c:
+                            continue
+                        h = ant[j] if ant and j < len(ant) else ""
+                        kitos.append((h + ": " + c) if h else c)
+                    if kitos:
+                        pv = pv + " (" + "; ".join(kitos) + ")"
+                    prekes.append({"prek_eil": str(sum(1 for x in prekes if x["prek_eil"].strip()) + 1) + ".", "prek_pavadinimas": pv,
                                    "prek_kiekis": (r[ik] if 0 <= ik < len(r) else "") or " ",
                                    "prek_matas": (r[im] if 0 <= im < len(r) else "") or " "})
-            else:  # antra lentelė (pvz. įkainių lentelė, kurią pildo Tiekėjas) – Word šablone jai vietos nėra, perkeliama eilutėmis
+            else:
                 for r in duom:
                     c = [x for x in r if x]
                     if c:
@@ -614,9 +643,12 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
     aplinkosauga = "\n".join(eilute(e) for e in apl)
     apmokejimas = "\n".join(eilute(e) for e in apm)
 
-    zymos = len(re.findall(r"⚠", " ".join(bendrieji) + vieta + galioja + " ".join(p["punktas"] for p in punktai) + apmokejimas))
+    # nepatikslintos vietos: ⚠️ žymos ir vartotojo paliktos [ĮRAŠYTI …] / [PATIKSLINTI …] vietos (be ⚠️) – visame Word tekste
+    visas = (" ".join(bendrieji) + vieta + galioja + " ".join(p["punktas"] for p in punktai) + apmokejimas + kainodara + skaidymas +
+             " ".join(p["prek_pavadinimas"] + " " + p["prek_kiekis"] for p in prekes))
+    zymos = len(re.findall(r"⚠|(?<!⚠️ )\[(?:ĮRAŠYTI|IRASYTI|PATIKSLINTI)", visas, re.I))
     if zymos:
-        pastabos.append("Dokumente liko " + str(zymos) + " nepatikslinta(-os) vieta(-os), pažymėta(-os) ⚠️ – peržiūrėkite jas Word faile.")
+        pastabos.append("Dokumente liko " + str(zymos) + " nepatikslinta(-os) vieta(-os), pažymėta(-os) ⚠️ ar [ĮRAŠYTI] – peržiūrėkite jas Word faile.")
 
     data = {
         "pirkimo_rusis": rusis, "kainodara_tipas": kt, "uzsakymo_modelis": tip["uzsakymo_modelis"],
