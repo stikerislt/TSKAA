@@ -11,6 +11,7 @@ python3 -I test_user.py app_v2.yml | tail -1
 python3 -I scenarios.py app_v2.yml | tail -1
 python3 -I test_v3.py app_v2.yml ../tpl/out $F | tail -3
 python3 -I test_r7.py app_v2.yml | tail -2
+python3 -I test_r11.py app_v2.yml ../tpl/out $F | tail -2
 for s in 21 22; do python3 -I fuzz.py app_v2.yml $s 200 | tail -1; done
 for s in 5 6; do python3 -I fuzz_fmt.py app_v2.yml ../tpl/out $F $s 50 | tail -1; done
 

@@ -580,6 +580,8 @@ def _dalis(t, zyme):
     m = re.search(r"<<<" + zyme + r">>>(.*?)(?=<<<[A-Z_]+>>>|\Z)", t, re.S)
     return m.group(1).strip() if m else ""
 
+# __KABUTES__
+
 
 def main(tekstas: str, senas: str = "", q: str = "", word_truksta: str = "", ivadas: str = "") -> dict:
     t = tekstas or ""
@@ -609,6 +611,11 @@ def main(tekstas: str, senas: str = "", q: str = "", word_truksta: str = "", iva
                      "Pakartokite prašymą arba padėkite administratoriui padidinti Max Tokens.")
     if not dok:
         dok = sen
+    # programų, sistemų ir modelių pavadinimai – lietuviškose kabutėse; tas pats tekstas rodomas pokalbyje ir keliamas į Word
+    try:
+        dok = _kabutes(dok)
+    except Exception:
+        pass
 
     if REZIMAS == "juodrastis":
         rodyti = dok + ("\n\n" + past if past else "")
@@ -639,7 +646,8 @@ SPRENDIMAS_CODE = SPRENDIMAS_CODE.replace("__ROBUST__", _R.FUZZY_SRC + _R.SKAICI
 
 
 def isskirti_code(rezimas: str) -> str:
-    return _ISSKIRTI_TPL.replace("__REZIMAS__", rezimas)
+    assert _ISSKIRTI_TPL.count("# __KABUTES__") == 1
+    return _ISSKIRTI_TPL.replace("__REZIMAS__", rezimas).replace("# __KABUTES__", _R.KABUTES_SRC.strip("\n"))
 
 
 # ---------------------------------------------------------------------------

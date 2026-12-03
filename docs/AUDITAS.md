@@ -1,6 +1,6 @@
 # „Viešųjų pirkimų AI agento“ (Dify) auditas
 
-> Eksportuota iš Claude audito dokumento 2026-11-23 (versija 76). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
+> Eksportuota iš Claude audito dokumento 2026-12-03 (versija 77). Originalas yra gyvas dokumentas – šis failas yra jo kopija repozitorijai.
 
 Atvejis: Startuolių apžvalgos paslaugos · Nov 5, 2026 · @IT
 
@@ -353,6 +353,43 @@ Atvejis – programinės įrangos licencijų nuoma, 12 dalių, Word gautas iš k
 **Patikra.** Atkurtas gauto dokumento juodraštis perleistas per pataisytą kodą ir tikrą Word šabloną: 7 skyrius vienas, vertė teisinga, dalių pavadinimai ir žymos lentelėje prie savo dalies, nuorodos rodo į 3.1. Kiekvienai klaidai pridėtas testas; visi testai praeina.
 
 **Nepatikrinta.** Prompto pakeitimų poveikis tikram modeliui: ar jis rašys vieną lentelę, ar nebekopijuos šablono sakinių ir faktų iš pavyzdžio. Kodo apsaugos veikia ir tuo atveju, jei modelis elgsis kaip anksčiau, išskyrus turinio dalykus: trukmės neatitikimą ir perteklinius reikalavimus kodas neatpažįsta.
+
+### Vienuoliktoji peržiūra: automatinė numeracija, kabutės ir Viešųjų pirkimų vadovo taisymai (laida nr. 11)
+
+Atvejis – nešiojamųjų kompiuterių pirkimo TS („Priedas Nr. 1“), 2026-12-03. Vartotojas pateikė du failus: prieš Viešųjų pirkimų vadovo taisymus ir po jų. Dvi pastabos: punktų numeracija įrašyta ranka, o pavadinimai („macOS“, „Windows 11 Pro“, „Intune“) turi būti kabutėse.
+
+**Išvada dėl numeracijos.** Agento sugeneruotame Word punktai jau buvo automatinis Word sąrašas – su sąlyga, kad po Power Automate suveikia formatavimas per Graph. Pateiktas „prieš“ failas nėra to generavimo rezultatas: jis sukurtas 2026-12-01 tuščiame Word dokumente, jame likę senesnės šablonų kartos laukeliai (`kiekis_2`, `matas_2`), 7 skyriai, o 1 ir 3 skyrių numeriai įrašyti tekstu. Tikėtina, kad tekstas buvo įklijuotas į kitą dokumentą. Vis dėlto agente rasti du keliai, kuriais numeriai galėjo likti tekstu nepastebėti – jie uždaryti.
+
+| Radinys | Kas padaryta |
+| --- | --- |
+| Be `GRAPH_CLIENT_SECRET` (po kiekvieno importo jis tuščias) numeriai lieka tekstu, bet pranešimas to nesakė. Formatavimui nepavykus pranešimo nebuvo visai. | Po formatavimo kodas suskaičiuoja tekstu likusius numerius. Šalia nuorodos visada parašoma, ar numeracija automatinė; jei ne – kodėl ir ką daryti. |
+| Pavadinimai be kabučių arba nenuosekliai: antraštėje „Adobe“, lentelėje – Adobe. | Prompto taisyklė ir kodas, kuris sutvarko žinomus pavadinimus bei tuos, kuriuos modelis bent kartą parašė kabutėse. Tas pats tekstas rodomas pokalbyje ir keliamas į Word. |
+| Reikalavimų lentelė su stulpeliu kiekvienai grupei („I grupė“, „II grupė“): reikšmės buvo sujungiamos kabliataškiu, grupės pavadinimas dingdavo. | Kiekviena grupė tampa atskira lentelės dalimi su antrašte. Tiekėjas kiekvienai grupei pildo savo eilutes. |
+| Nuoroda į punktą, po kurio juodraštyje buvo lentelė, Word dokumente rodė į kitą punktą. Intervalai („6.1–6.3 papunkčiuose“) ir nuorodos į skyrius nebuvo pernumeruojami. | Nuorodos pernumeruojamos vienu praėjimu: punktai, sąrašai, intervalai, „punkte 4.2“, skyriai, kiekių lentelės įžanga. Taip pat lentelių langeliuose. |
+| Atskira sąvoka „Prekės – …“ buvo tyliai prarandama, jei buvo ir „Pirkimo objektas – …“. | Ji perkeliama kaip papildoma sąvoka; „(toliau – Prekės)“ tada nedubliuojama. |
+| Įkainių šablono standartinės nuostatos („perkama pagal poreikį“, „neįsipareigoja“) prieštarauja įsipareigojimui nupirkti visą kiekį. | Šalia nuorodos pateikiama pastaba su dviem išeitimis. Šablonas nekeistas – tai pirkimų specialisto sprendimas. |
+| Prompte „visada 8 skyriai“ prieštaravo „skaidymo skyriaus nerašyk“. | 2 skyrius rašomas visada; mažos vertės pirkime – vienas sakinys be pagrindimo. |
+
+**Taisyklės, išvestos iš Viešųjų pirkimų vadovo taisymų** (įrašytos į juodraščio, taisymo ir atnaujinimo promptus bei kokybės patikrą)
+
+- Programų, operacinių sistemų, modelių ir testų pavadinimai – lietuviškose kabutėse; standartų žymenys, sąsajos ir santrumpos – be jų.
+- Lygiavertiškumas apibrėžiamas pilnai kiekvienoje vietoje: „Etaloninis procesorius – „X“. Siūlomas laikomas lygiaverčiu, jeigu …“. Nuoroda „pagal kitoje eilutėje nustatytą metodą“ netinka.
+- Vienas sakinys – vienas reikalavimas; savarankiški reikalavimai kabliataškiu nejungiami.
+- Reikalavimas rašomas vieną kartą, savo skyriuje; kitur – nuoroda į punktą.
+- Į TS nerašoma: pasiūlymo formos pildymas, netesybos, Sutarties keitimo pagrindai, nuostatos, kurios tik nukreipia į Sutartį. Jei tokį dalyką nurodė vartotojas – jis minimas rengėjo pastabose.
+- Įrodymų punktas įvardija konkrečius papunkčius; įžanginė eilutė prieš lentelę baigiasi dvitaškiu; apibrėžtos sąvokos – didžiąja raide.
+
+Taisyklės išvestos iš vieno dokumento, todėl jos gali būti per siauros arba per plačios kitų rūšių pirkimams.
+
+**Kuo agento Word vis dar skirsis nuo vadovo pataisyto failo**
+
+- Šablone 6.1 punktas „Sutarties galiojimo laikotarpis“ yra visada; vadovas vienkartiniam pirkimui jį išbraukė.
+- Reikalavimų lentelė šablone eina po visų 4 skyriaus pastraipų, o ne tarp jų.
+- Lentelių „Eil. Nr.“ ir nuorodos tekste lieka įrašyti tekstu (vadovo pataisytame faile – taip pat).
+
+**Patikra.** Naujas `test_r11.py` – 121 patikra, tarp jų tikslus vadovo pataisytų langelių tekstas ir 3 000 atsitiktinių tekstų kabutėms. Visi ankstesni testai praeina. „Prieš“ ir „po“ tekstai perleisti per visą grandinę su Power Automate imitacija: tekstu įrašytų punktų numerių – 0.
+
+**Nepatikrinta.** Kaip tikras modelis laikysis naujų taisyklių. Paketo importas ir paleidimas Dify. Vaizdas tikrame Word – tikrinta tik „LibreOffice“. Pavadinimų sąrašas kode baigtinis: nežinomą pavadinimą kabutėmis pažymės tik modelis.
 
 ## 2. Darbo eigos žemėlapis
 

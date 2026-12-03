@@ -266,7 +266,9 @@ if os.path.exists(ad):
     D = open(ad, encoding="utf-8").read()
     r, j = V(D, kainodara_tipas="fiksuotos_kainos", uzsakymo_modelis="vienkartinis", vykdymo_vieta_tipas="uzsakovo_patalpos", _pirkimo_budas="nezinomas", pirkimo_verte_eur="")
     blob = re.sub(r"\s+", " ", json.dumps(j, ensure_ascii=False).replace("\\n", " "))
-    turinys = [re.sub(r"^\d+(\.\d+)*\.?\s*", "", l.strip()) for l in D.split("\n") if re.match(r"^\s*[3-7]\.\d", l)]
+    _kns = {}
+    exec(N["Validate Spec JSON"]["code"], _kns)  # pavadinimai perkeliami su kabutėmis („Word“ formatu) – lyginama su taip sutvarkytu juodraščiu
+    turinys = [re.sub(r"^\d+(\.\d+)*\.?\s*", "", l.strip()) for l in _kns["_kabutes"](D).split("\n") if re.match(r"^\s*[3-7]\.\d", l)]
     nerasta = [t for t in turinys if re.sub(r"\s+", " ", t).replace('"', '\\"') not in blob and not t.startswith("Sutarties trukmė")]
     check(r["valid"] and len(turinys) >= 60 and not nerasta, "F9 visos 3–7 skyrių eilutės Word duomenyse pažodžiui: %d, nerasta %s" % (len(turinys), nerasta[:3]))
     check(j["bendrieji_reikalavimai"].startswith("4.1. Pirkimo tikslas") and "\n4.3. Turi būti suorganizuotos" in j["bendrieji_reikalavimai"]

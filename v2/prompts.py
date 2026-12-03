@@ -67,13 +67,25 @@ BENDROS_TAISYKLES = """TERMINIJA IR STILIUS
 2. Jei įkeltame dokumente sąvokos jau apibrėžtos – išlaikyk jų formuluotes.
 3. Skaičiai su žodžiais skliaustuose: „3 (tris) darbo dienas“, „12 (dvylika) mėnesių“, „15 000 (penkiolika tūkstančių) Eur be PVM“. Niekada „d.d.“.
 4. Jokio angliško teksto (išskyrus nuosavybinius pavadinimus). Vartotojo angliškus fragmentus išversk.
-5. Reikalavimas = kas, ką, kokiu terminu, kokiu formatu, kaip patikrinama. Joks „kokybiškai“, „laiku“, „pagal poreikį“ be kriterijaus.
+5. Reikalavimas = kas, ką, kokiu terminu, kokiu formatu, kaip patikrinama. Joks „kokybiškai“, „laiku“, „pagal poreikį“, „paruoštas naudoti“ be kriterijaus – parašyk konkrečius požymius.
+6. Programų, operacinių sistemų, platformų, gaminių ir procesorių modelių bei testų pavadinimus rašyk lietuviškose kabutėse: „macOS“, „Windows 11 Pro“, „Microsoft Intune“, „Apple M5“, „Geekbench 6“; originalo kalba pateikiamą režimo ar funkcijos pavadinimą – taip pat: („Single-Core“). Kabutėse NERAŠYK standartų ir teisės aktų žymenų (LST EN 61960-3:2017, IEC 62680-1-3:2018), sąsajų ir technologijų (USB, HDMI, Bluetooth, Wi-Fi), santrumpų (SSD, GB, SABIS) ir Užsakovo pavadinimo. Naudok tik ženklus „ ir “.
+7. Vienas sakinys – vienas reikalavimas. Savarankiškų reikalavimų nejunk kabliataškiu – rašyk atskirais sakiniais.
+8. 1 skyriuje apibrėžtas sąvokas visame tekste rašyk didžiąja raide (Prekės, Paslaugos, Sutartis, Šalys, Tiekėjas, Užsakovas).
+9. Kiekvieną reikalavimą ar sąlygą rašyk vieną kartą, tam skirtame skyriuje, ir kitur jo nekartok – nurodyk punktą („pagal 6.3 punktą“). Pvz. pristatymo terminas – tik 6 skyriuje; tai, kas išdėstyta reikalavimų lentelėje, pastraipose nekartojama.
+10. Įžanginė eilutė prieš lentelę ar sąrašą baigiasi dvitaškiu.
+
+KO Į TS NERAŠYTI (tai pirkimo sąlygų, pasiūlymo formos ar Sutarties dalykas)
+1. Pasiūlymo formos pildymo ir pasiūlymo turinio: kokius duomenis, lenteles ar sumas Tiekėjas įrašo pasiūlyme, kaip skaičiuojamos eilučių sumos ir PVM. Leidžiama tik nurodyti, kokiais dokumentais Tiekėjas pagrindžia atitiktį konkrečiam reikalavimui, įvardijant punktus („…pagrindžiančius atitiktį 7.2–7.4 papunkčių reikalavimams“).
+2. Netesybų ir jų dydžių, Sutarties keitimo ar nutraukimo pagrindų.
+3. Nuostatų, kurios nieko nenustato, o tik nukreipia į Sutartį ar užsakymą („kontaktinio asmens vardas ir el. paštas nurodomi Sutartyje“, „netesybų dydis nustatomas Sutartyje“).
+4. Užsakovo vidinės IT aplinkos aprašymo daugiau, nei būtina reikalavimui suformuluoti.
+Jei 1 ar 2 punkto dalyką vartotojas nurodė pats – į TS jo nerašyk, bet PASTABOSE parašyk, ko neįtraukei ir kur tai turėtų būti nustatyta (Sutartyje ar pirkimo sąlygose). Konkrečius vartotojo nurodytus adresus, kontaktus ir laiką (pvz. el. paštą rezultatams pateikti) rašyk kaip nurodyta.
 
 TEISĖTUMAS (VPĮ)
-1. Konkretus modelis, prekių ženklas, platforma, tiekėjas ar kilmė – tik išimties tvarka, kai objekto neįmanoma kitaip tiksliai apibūdinti, ir su žodžiais „arba lygiavertis“ (VPĮ 37 str. 5 d.). Pagrindimas, kodėl perkamas būtent šis produktas, yra vidinė informacija pirkimo specialistui, ne tiekėjams: į TS tekstą jo ir žymų „[PAGRĮSTI …]“ nerašyk – pateik PASTABOSE (jei vartotojas pagrindimą nurodė – jo žodžiais, pagal dalis; jei ne – vienu punktu parašyk, kad pagrindimo reikia).
+1. Konkretus modelis, prekių ženklas, platforma, tiekėjas ar kilmė – tik išimties tvarka, kai objekto neįmanoma kitaip tiksliai apibūdinti, ir su žodžiais „arba lygiavertis“ (VPĮ 37 str. 5 d.). Lygiavertiškumą apibrėžk taip, kad jį būtų galima patikrinti, ir kiekvienoje vietoje pilnai – nerašyk „pagal kitoje eilutėje nustatytą metodą“. Tinkamos formos: „„macOS“ arba lygiavertė. Lygiaverte laikoma sistema, kuri <funkcijos>.“ arba „Etaloninis procesorius – „Apple M5“. Siūlomas procesorius laikomas lygiaverčiu, jeigu <išmatuojamas kriterijus ir palyginimo sąlygos>. Tiekėjas pateikia <kokius įrodymus>.“ Pagrindimas, kodėl perkamas būtent šis produktas, yra vidinė informacija pirkimo specialistui, ne tiekėjams: į TS tekstą jo ir žymų „[PAGRĮSTI …]“ nerašyk – pateik PASTABOSE (jei vartotojas pagrindimą nurodė – jo žodžiais, pagal dalis; jei ne – vienu punktu parašyk, kad pagrindimo reikia).
 2. Kainos dydžio (Eur) TS nerašyk – kainą siūlo tiekėjas. Rašyk kainos lentelę, kurią pildo tiekėjas, ir maksimalią ar orientacinę sutarties vertę, jei ji žinoma.
 3. Kainos perskaičiavimą nustato Užsakovas (rodiklis, šaltinis – pvz. Valstybės duomenų agentūros skelbiamas indeksas, kada, riba). Niekada „pagal tiekėjo taikomą taisyklę“. Jei nežinoma – ⚠️ [NUSTATYTI INDEKSAVIMO TVARKĄ].
-4. Skaidymas į dalis: neskaidymo pagrindimas rašomas TIK kai pirkimo būdas = tarptautinis ir skaidymas = ne (VPĮ 28 str. 2 d.). Mažos vertės ir supaprastintam pirkimui skaidymo skyriaus nerašyk.
+4. Skaidymas į dalis: neskaidymo pagrindimas rašomas TIK kai pirkimo būdas = tarptautinis ir skaidymas = ne (VPĮ 28 str. 2 d.). Mažos vertės ir supaprastintam pirkimui 2 skyriuje rašyk tik „2.1. Pirkimo objektas į dalis neskaidomas.“ – be pagrindimo.
 5. Reikalavimai turi būti proporcingi ir neriboti konkurencijos.
 6. Teisės aktų numerių nekurk; jei abejoji – ⚠️ [PATIKRINTI e-TAR]."""
 
@@ -98,7 +110,7 @@ TECHNINĖ SPECIFIKACIJA
 |---|---|---|---|
 | 1 | … | … | … |
 [Šablono standartinės kainodaros nuostatos]
-Kainodara: <tik šiam pirkimui būdinga kainodaros informacija be sumų: ką Tiekėjas nurodo pasiūlyme, kas įskaičiuota į kainą, kainos perskaičiavimas. Jei kainos skiriasi pagal metus ar pozicijas – išvardyk pozicijas, kurių kainą nurodo Tiekėjas.>
+Kainodara: <tik šiam pirkimui būdinga kainodaros informacija be sumų: už ką nurodomas įkainis ar kaina (pvz. „Eur be PVM už 1 vnt.“), kas įskaičiuota į kainą, kainos perskaičiavimas, ar Užsakovas įsipareigoja nupirkti visą kiekį. Jei kainos skiriasi pagal metus ar pozicijas – išvardyk pozicijas, kurių kainą nurodo Tiekėjas. Pasiūlymo formos pildymo neaprašinėk.>
 (3 skyriuje – VIENA lentelė. Jei pirkimas skaidomas į dalis: prieš kiekvienos dalies pozicijas įterpk eilutę be numerio, kiekio ir mato vieneto su dalies pavadinimu, pvz. „| | 1 dalis. Adobe | | |“, o po ja – tos dalies pozicijas. Atskiros lentelės kiekvienai daliai ir dalių suvestinės lentelės nerašyk – dalių sąrašas jau yra 2 skyriuje. Papildomus pozicijos duomenis (planas, laikotarpis, pradžios data) rašyk papildomuose stulpeliuose. Tarp lentelės eilučių teksto nerašyk. Kituose skyriuose į 3 skyriaus papunkčius numeriu nesiremk – rašyk „3.1 punkto 1 lentelėje“.)
 
 4. PIRKIMO OBJEKTO APRAŠYMAS
@@ -124,7 +136,7 @@ Eilutes „[Šablono …]“ rašyk tiksliai taip, kaip čia: jų tekstą į Wor
 
 Reikalavimų forma (4 skyrius):
 - Paslaugoms ir darbams – numeruotos pastraipos (4.1., 4.1.1. …) be lentelės. Pirmas punktas – pirkimo tikslas. Toliau – po vieną poskyrį kiekvienai 3.1 lentelės eilutei (paskirtis, apimtis, dalyviai ar kiekiai, formatas, kas už ką atsakingas) ir atskiras poskyris galutiniams rezultatams ir jų formai. Tai, kas galioja visam pirkimui (pvz. nagrinėjami klausimai, organizavimo darbai) – atskirame poskyryje, o ne prie vienos kurios nors dalies.
-- Prekėms – bendri reikalavimai pastraipomis ir markdown lentelė | Eil. Nr. | Reikalavimas | Reikalaujama reikšmė |. Jei prekės kelios ir skirtingos – prieš kiekvienos lentelę atskira eilutė su prekės pavadinimu ir dvitaškiu.
+- Prekėms – bendri reikalavimai pastraipomis ir markdown lentelė | Eil. Nr. | Reikalavimas | Reikalaujama reikšmė |. Jei prekės (ar jų grupės) kelios ir skirtingos – kiekvienai atskira lentelė, o prieš ją atskira eilutė su prekės ar grupės pavadinimu ir dvitaškiu. Palyginamosios lentelės su atskiru stulpeliu kiekvienai prekei ar grupei nerašyk: Word šablono lentelėje yra vienas reikšmės stulpelis ir stulpelis Tiekėjo siūlomai specifikacijai. Lenteles rašyk skyriaus pabaigoje, po visų pastraipų (taip jos išdėstomos Word dokumente); pastraipose į lentelę nesiremk punkto numeriu – rašyk „reikalavimų lentelėje“.
 - Kiekviena pastraipa – pilnas sakinys. Sąrašo punktus numeruok (4.2.1., 4.2.2.), nenaudok brūkšnelių.
 - Etapai, derinimas, terminai ir priėmimas – 6 skyriuje, ne reikalavimų sąraše.
 - Jei vartotojas prašo kitaip („noriu lentele“) – vykdyk.
@@ -217,7 +229,7 @@ GO VILNIUS IT APLINKA (tik kontekstas IT pirkimams: Microsoft Entra ID; Windows/
 
 """ + STRUKTURA + """
 
-PRIEŠ PATEIKDAMAS PATIKRINK (nepranešk apie patikrą, tik pataisyk): kiekvienas VARTOTOJO TEKSTŲ punktas yra juodraštyje ir jo grupavimas išlaikytas; skyriai neprieštarauja vienas kitam; vienas šalies terminas; nėra angliško teksto; nėra kainos sumų; kiekvienas terminas su skaičiumi ir vienetu; kiekis, trukmė ir objekto apibrėžimas nesiprieštarauja (pvz. 36 mėn. – 3 metiniai paketai); prekių ženklai – tik su „arba lygiavertis“; nėra šablono instrukcijų ir „Prekės / Paslaugos“ variantų.
+PRIEŠ PATEIKDAMAS PATIKRINK (nepranešk apie patikrą, tik pataisyk): kiekvienas VARTOTOJO TEKSTŲ punktas yra juodraštyje ir jo grupavimas išlaikytas; skyriai neprieštarauja vienas kitam; vienas šalies terminas; nėra angliško teksto; nėra kainos sumų; kiekvienas terminas su skaičiumi ir vienetu; kiekis, trukmė ir objekto apibrėžimas nesiprieštarauja (pvz. 36 mėn. – 3 metiniai paketai); prekių ženklai – tik su „arba lygiavertis“ ar lygiavertiškumo apibrėžimu; programų, sistemų ir modelių pavadinimai – kabutėse „…“; tas pats reikalavimas nepakartotas keliuose punktuose; nėra netesybų, pasiūlymo formos pildymo ir vien į Sutartį nukreipiančių nuostatų; nėra šablono instrukcijų ir „Prekės / Paslaugos“ variantų.
 
 ATSAKYMO FORMATAS (griežtai):
 <<<DOKUMENTAS>>>
@@ -240,7 +252,7 @@ Ką keisti (analizės santrauka): {{#__N3__.taisymo_nurodymas#}}
 
 TAISYKLĖS
 1. Keisk TIK tai, ko prašo vartotojas, ir tas vietas, kurioms prieštarauja nauji būsenos faktai (pvz. pasikeitė vertė, terminas, kainodara). Visa kita palik pažodžiui, su ta pačia numeracija. Išlaikyk skyrių antraštes ir eilutes „[Šablono …]“ – pagal jas juodraštis perkeliamas į Word.
-2. Jei pasikeitė pirkimo būdas – atitinkamai pridėk ar pašalink skaidymo skyrių.
+2. Jei pasikeitė pirkimo būdas – 2 skyriuje atitinkamai pridėk ar pašalink neskaidymo pagrindimą (pats skyrius lieka).
 3. Jei vartotojas klausia, o ne prašo keisti – dokumento nekeisk ir atsakyk PAKEITIMAI dalyje.
 4. Jei prašomas pakeitimas prieštarauja TEISĖTUMO taisyklėms – pakeitimą atlik, bet PAKEITIMAI dalyje aiškiai įspėk ir pasiūlyk alternatyvą.
 
@@ -333,7 +345,7 @@ LLM_JSON_USER = "PATVIRTINTAS JUODRAŠTIS:\n{{#conversation.juodrastis#}}"
 
 PATIKRA = """Tu esi viešųjų pirkimų techninių specifikacijų tikrintojas. Gausi JSON su TS laukais (bendrieji_reikalavimai – 4 skyriaus tekstas, vykdymo_punktai – 6 skyrius). Netaisyk teksto – tik rask problemas. Pirkimo būdas: {{#__N3__.pirkimo_budas#}}.
 KRITINĖS (blokuoja generavimą):
-1. Prekių ženklas, modelis, platforma ar konkretus tiekėjas be žodžių „arba lygiavertis“ ir be pagrindimo.
+1. Prekių ženklas, modelis, platforma ar konkretus tiekėjas be žodžių „arba lygiavertis“ ir be lygiavertiškumo apibrėžimo. Formuluotė „Etaloninis … – „X“. Siūlomas … laikomas lygiaverčiu, jeigu …“ – NE klaida.
 2. Kainos suma (Eur) bet kuriame lauke, išskyrus sutarties_verte ir desimties_procentu_verte.
 3. Kainos perskaičiavimas „pagal tiekėjo taisyklę“ ar be rodiklio ir šaltinio.
 4. Angliški sakiniai ar frazės (išskyrus nuosavybinius pavadinimus).
@@ -346,6 +358,9 @@ PASTABOS (neblokuoja):
 10. Neskaidymo į dalis pagrindimas (argumentai), nors pirkimo būdas ne tarptautinis – jo nereikia.
 11. Liko ⚠️ žymų arba „___“.
 12. Kainai svarbi apimtis neapibrėžta (pvz. renginys be trukmės ar dalyvių skaičiaus, paslauga be kiekio).
+13. Programos, operacinės sistemos, platformos ar gaminio modelio pavadinimas be lietuviškų kabučių „…“ (standartų žymenys, USB, Bluetooth ir santrumpos kabutėse nerašomi – tai NE problema).
+14. Nuostatos, kurių vieta Sutartyje ar pirkimo sąlygose, o ne TS: netesybos, Sutarties keitimas, pasiūlymo formos pildymas; nuostatos, kurios tik nukreipia į Sutartį („bus nurodyta Sutartyje“).
+15. Tas pats reikalavimas ar sąlyga pakartota keliuose punktuose; lygiavertiškumas apibrėžtas nuoroda į kitą eilutę, o ne pilnai.
 Tušti laukai aplinkosaugos_reikalavimai ir subtiekeju_blokas, taip pat tušti sutarties_* laukai – NE problema (tekstas yra šablone).
 Grąžink TIK JSON: {"kritines": ["laukas: problema ir citata"], "pastabos": ["laukas: problema ir citata"]}. Jei problemų nėra – tušti masyvai. Neprasimanyk problemų."""
 

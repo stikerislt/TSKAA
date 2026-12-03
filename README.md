@@ -2,7 +2,7 @@
 
 Go Vilnius Dify chatflow „Viešųjų pirkimų AI agentas v2“: pokalbiu surenka informaciją apie pirkimą, parengia techninės specifikacijos (TS) juodraštį ir per Power Automate sugeneruoja Word dokumentą pagal kainodaros šabloną.
 
-Dabartinė laida: **11-23 nr. 10** (`dist/`). Auditas ir pakeitimų istorija – [`docs/AUDITAS.md`](docs/AUDITAS.md).
+Dabartinė laida: **12-03 nr. 11** (`dist/`). Auditas ir pakeitimų istorija – [`docs/AUDITAS.md`](docs/AUDITAS.md).
 
 ## Kaip įdiegti
 
@@ -12,7 +12,7 @@ Dabartinė laida: **11-23 nr. 10** (`dist/`). Auditas ir pakeitimų istorija –
    | Kintamasis | Būtinas | Reikšmė |
    |---|---|---|
    | `PA_FLOW_URL` | taip | Power Automate srauto trigerio „When an HTTP request is received“ URL (su `sig=`) |
-   | `GRAPH_CLIENT_SECRET` | rekomenduojamas | App Registration client secret. Be jo Word generuojamas, bet 4 skyrius neformatuojamas |
+   | `GRAPH_CLIENT_SECRET` | taip – automatinei numeracijai | App Registration client secret. Be jo Word sugeneruojamas, bet punktų numeriai lieka įrašyti tekstu (ne Word sąrašas) ir punktai nesuskaidomi į pastraipas; agentas apie tai įspėja šalia nuorodos |
    | `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID` | – | jau įrašyti |
    | `GRAPH_SSL_VERIFY` | – | palikti tuščią |
    | `MAZOS_VERTES_RIBA_*`, `TARPT_RIBA_*` | – | jau įrašyti; keisti pasikeitus riboms |
@@ -30,6 +30,13 @@ Dabartinė laida: **11-23 nr. 10** (`dist/`). Auditas ir pakeitimų istorija –
 Kokybės patikra Word generavimo nestabdo – jos pastabos pateikiamos šalia nuorodos, kartu su į dokumentą įrašyta sutarties verte ir rengėjo pastabomis (kas pažymėta ⚠️, klausimai pirkimo specialistui).
 
 Neaiškiai užrašytos vertės (pvz. „90 00“) agentas neįrašo spėdamas – paklausia, kuris skaičius teisingas.
+
+## Numeracija ir kabutės Word dokumente
+
+- **Punktų numeracija – automatinė** (Word daugiapakopis sąrašas): įterpus ar pašalinus punktą, kiti persinumeruoja patys. Ją pritaiko formatavimo žingsnis po Power Automate (per Microsoft Graph), todėl reikalingas `GRAPH_CLIENT_SECRET`. Šalia nuorodos agentas visada parašo, ar numeracija automatinė; jei ne – kodėl.
+- Tekstu lieka įrašyti: nuorodos tekste („6.3 punkte“, „7.2–7.4 papunkčiuose“) ir lentelių „Eil. Nr.“ stulpelio numeriai. Perkeliant juodraštį, nuorodos pernumeruojamos pagal Word dokumento numeraciją (taip pat nuorodos į skyrius, jei juodraščio skyrių skaičius kitoks nei šablono).
+- **Programų, operacinių sistemų, gaminių modelių ir testų pavadinimai rašomi lietuviškose kabutėse**: „macOS“, „Windows 11 Pro“, „Microsoft Intune“. To reikalauja promptas, o žinomus pavadinimus ir tuos, kuriuos modelis bent kartą parašė kabutėse, kodas sutvarko išsaugodamas juodraštį (`KABUTES_SRC` faile `v2/robust_src.py` – ten ir pavadinimų sąrašas). Standartų žymenys (LST EN, IEC), sąsajos (USB, Bluetooth) ir santrumpos kabutėse nerašomi.
+- Prekių reikalavimų lentelė su atskiru stulpeliu kiekvienai prekių grupei („I grupė“, „II grupė“) Word dokumente išdėstoma dalimis – po vieną kiekvienai grupei, nes šablono lentelėje yra vienas reikšmės stulpelis ir stulpelis Tiekėjo siūlomai specifikacijai.
 
 ## Vartotojo komandos
 
@@ -53,13 +60,13 @@ Pakeitimai rašomi laisva forma.
 | `v2/prompts.py` | LLM promptai (analizė, pokalbis, juodraštis, taisymas, atnaujinimas, kokybės patikra) |
 | `v2/validate_v3.py` | juodraščio perkėlimas į Word laukus pažodžiui (skyriai, numeracija, nuorodos) |
 | `v2/format_src.py` | Word formatavimas po Power Automate (pastraipos, automatinė numeracija) |
-| `v2/robust_src.py`, `v2/assemble.py` | atsparumas rašybos klaidoms, skaičių ir mėnesių atpažinimas; šablonų sakinių „pirštų atspaudai“ |
+| `v2/robust_src.py`, `v2/assemble.py` | atsparumas rašybos klaidoms, skaičių ir mėnesių atpažinimas, pavadinimų kabutės; šablonų sakinių „pirštų atspaudai“ |
 | `v2/pack.py` | `.ifpkg` paketo sudarymas ir griežta patikra (kaip Dify paketo skaitytuvas) |
-| `v2/test_*.py`, `scenarios.py`, `fuzz*.py`, `sim.py`, `verify.py` | testai ir simuliacija (`test_r7.py` ir `scenarios.py` F–H – laidų nr. 7–9 atvejai: Word klausimas, juodraštis ir Word viename žingsnyje, „word“ be juodraščio, TS pokalbyje, kelios kiekių lentelės) |
+| `v2/test_*.py`, `scenarios.py`, `fuzz*.py`, `sim.py`, `verify.py` | testai ir simuliacija (`test_r7.py` ir `scenarios.py` F–H – laidų nr. 7–9 atvejai: Word klausimas, juodraštis ir Word viename žingsnyje, „word“ be juodraščio, TS pokalbyje, kelios kiekių lentelės; `test_r11.py` – laida nr. 11: kabutės, automatinės numeracijos patikra ir pranešimai, kelių grupių lentelė, nuorodų pernumeravimas) |
 | `tpl/` | Word šablonų paruošimas: `originalai/` → `make.sh` → `out/`; `pa_sim.py` imituoja Power Automate |
 | `fixtures/pa_flow_definition.json` | Power Automate srauto apibrėžtis (testams) |
 | `dist/` | paskutinė pateikta laida (`.ifpkg` importui ir `.yml` peržiūrai) |
-| `docs/AUDITAS.md` | agento auditas: pradinė būklė, spragos, visos peržiūros ir laidų pakeitimai (iki nr. 10), atviri klausimai |
+| `docs/AUDITAS.md` | agento auditas: pradinė būklė, spragos, visos peržiūros ir laidų pakeitimai (iki nr. 11), atviri klausimai |
 
 ## Kaip surinkti ir patikrinti
 
@@ -77,4 +84,4 @@ Mazgų ID (UUID) generuojami kiekvieno surinkimo metu, todėl `app_v2.yml` tarp 
 ## Kas į repozitoriją neįtraukta
 
 - Power Automate srauto URL su `sig=` raktu ir kitos slaptos reikšmės.
-- Realūs pokalbiai ir sugeneruoti dokumentai (pvz. Connect2 atvejis). Todėl 4 `test_v3.py` patikros, kurios naudoja `r5/approved_draft.txt`, praleidžiamos, jei failo nėra.
+- Realūs pokalbiai ir sugeneruoti dokumentai (pvz. Connect2 atvejis, kompiuterių pirkimo TS prieš ir po Viešųjų pirkimų vadovo taisymų). Todėl 4 `test_v3.py` patikros, kurios naudoja `r5/approved_draft.txt`, praleidžiamos, jei failo nėra.

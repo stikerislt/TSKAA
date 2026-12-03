@@ -267,12 +267,12 @@ Kainodara: Tiekėjas nurodo vieneto kainą per mėnesį.
 rv = val(juodrastis=JD, busena=json.dumps(PILNA, ensure_ascii=False))
 j = json.loads(rv["json_final"])
 pav = [p["prek_pavadinimas"] for p in j["prekiu_eilutes"]]
-check(pav == ["1 dalis. Adobe", "Adobe Photoshop CC (Leidimas / planas: Teams; Nuomos laikotarpis: 36 mėn.)",
-              "Adobe Acrobat Pro (Leidimas / planas: [ĮRAŠYTI]; Nuomos laikotarpis: 36 mėn.)", "2 dalis. ESET",
-              "ESET Secure Business Cloud (Nuomos laikotarpis: 36 mėn.)"], "visos dalių lentelės ir stulpeliai Word lentelėje: %s" % pav)
+check(pav == ["1 dalis. „Adobe“", "„Adobe Photoshop CC“ (Leidimas / planas: „Teams“; Nuomos laikotarpis: 36 mėn.)",
+              "„Adobe Acrobat Pro“ (Leidimas / planas: [ĮRAŠYTI]; Nuomos laikotarpis: 36 mėn.)", "2 dalis. „ESET“",
+              "„ESET Secure Business Cloud“ (Nuomos laikotarpis: 36 mėn.)"], "visos dalių lentelės ir stulpeliai Word lentelėje: %s" % pav)
 check([p["prek_eil"] for p in j["prekiu_eilutes"]] == [" ", "1.", "2.", " ", "3."] and j["prekiu_eilutes"][4]["prek_kiekis"] == "40",
       "eilučių numeracija be grupių eilučių")
-check("– Photoshop" in j["kainodara_blokas"] and "Tiekėjas nurodo vieneto kainą" in j["kainodara_blokas"], "įkainių lentelė lieka kainodaros bloke")
+check("– „Photoshop“" in j["kainodara_blokas"] and "Tiekėjas nurodo vieneto kainą" in j["kainodara_blokas"], "įkainių lentelė lieka kainodaros bloke")
 rv = val(juodrastis=JD, busena=json.dumps(BE_KAIN, ensure_ascii=False))
 check(not rv["valid"] and "a. Fiksuoti įkainiai" in rv["errors"], "be kainodaros – klaida su raidėmis")
 rv = val(juodrastis=JD, busena=json.dumps(PILNA, ensure_ascii=False))
@@ -341,11 +341,11 @@ j = json.loads(rv["json_final"])
 eil = [(p_["prek_eil"].strip(), p_["prek_pavadinimas"]) for p_ in j["prekiu_eilutes"]]
 check(rv["valid"] and j["aplinkosaugos_reikalavimai"] == "" and "aplinkosauga (jau yra šablone)" in rv["pastabos"],
       "nukopijuotas šablono aplinkosaugos sakinys į Word antrą kartą nekeliamas: %r" % j["aplinkosaugos_reikalavimai"][:80])
-check(eil[3:] == [("", "Pirkimo dalių pozicijos"), ("", "I pirkimo dalis – „Adobe“ licencijų nuoma."), ("4.", "Adobe Photoshop CC (Leidimas / planas: [ĮRAŠYTI])"),
-                  ("5.", "Adobe Acrobat Pro (Leidimas / planas: [ĮRAŠYTI])"), ("", "⚠️ [PAGRĮSTI: kodėl būtent šis produktas.]"),
-                  ("", "II pirkimo dalis – „ESET“ licencijų nuoma."), ("6.", "ESET Secure Business Cloud (Leidimas / planas: [ĮRAŠYTI])"),
+check(eil[3:] == [("", "Pirkimo dalių pozicijos"), ("", "I pirkimo dalis – „Adobe“ licencijų nuoma."), ("4.", "„Adobe Photoshop CC“ (Leidimas / planas: [ĮRAŠYTI])"),
+                  ("5.", "„Adobe Acrobat Pro“ (Leidimas / planas: [ĮRAŠYTI])"), ("", "⚠️ [PAGRĮSTI: kodėl būtent šis produktas.]"),
+                  ("", "II pirkimo dalis – „ESET“ licencijų nuoma."), ("6.", "„ESET Secure Business Cloud“ (Leidimas / planas: [ĮRAŠYTI])"),
                   ("", "⚠️ [PAGRĮSTI: kodėl būtent šis produktas.]"), ("", "III pirkimo dalis – „Cloudflare“ licencijų nuoma."),
-                  ("7.", "Cloudflare Business (Leidimas / planas: [ĮRAŠYTI])"), ("", "⚠️ [PAGRĮSTI: kodėl būtent šis produktas.]")],
+                  ("7.", "„Cloudflare Business“ (Leidimas / planas: [ĮRAŠYTI])"), ("", "⚠️ [PAGRĮSTI: kodėl būtent šis produktas.]")],
       "dalių pavadinimai ir žymos lieka lentelėje prie savo dalies: %s" % eil[3:])
 check("PAGRĮSTI" not in j["kainodara_blokas"] and "pirkimo dalis –" not in j["kainodara_blokas"]
       and j["kainodara_blokas"].endswith("pagal 3.1 papunktyje nurodytas pozicijas."), "kainodaros bloke nelieka pamestų dalių antraščių: " + j["kainodara_blokas"])
@@ -359,8 +359,8 @@ L2 = "\n".join(L[:12]) + "\n| Eil. Nr. | Pavadinimas | Planas | Kiekis | Mato vn
      "| 2 | Adobe Acrobat Pro | | 10 | vartotojas |\n| | 2 dalis. ESET | | | |\n| 3 | ESET Secure Business Cloud | | 40 | įrenginys |\n" + "\n".join(L[L.index("4. PIRKIMO OBJEKTO APRAŠYMAS") - 1:])
 j2 = json.loads(val(juodrastis=L2, busena=json.dumps(PILNA, ensure_ascii=False))["json_final"])
 check([(p_["prek_eil"].strip(), p_["prek_pavadinimas"], p_["prek_kiekis"].strip()) for p_ in j2["prekiu_eilutes"]] ==
-      [("", "1 dalis. Adobe", ""), ("1.", "Adobe Photoshop CC (Planas: Teams)", "3"), ("2.", "Adobe Acrobat Pro", "10"), ("", "2 dalis. ESET", ""),
-       ("3.", "ESET Secure Business Cloud", "40")], "viena lentelė su dalių eilutėmis: %s" % j2["prekiu_eilutes"])
+      [("", "1 dalis. „Adobe“", ""), ("1.", "„Adobe Photoshop CC“ (Planas: „Teams“)", "3"), ("2.", "„Adobe Acrobat Pro“", "10"), ("", "2 dalis. „ESET“", ""),
+       ("3.", "„ESET Secure Business Cloud“", "40")], "viena lentelė su dalių eilutėmis: %s" % j2["prekiu_eilutes"])
 # rengėjo pastabos – atskira išvestis (rodoma ir kai Word generuojamas iš karto)
 x = isk_jd(tekstas="<<<DOKUMENTAS>>>\nTECHNINĖ SPECIFIKACIJA\n1. SĄVOKOS\n<<<PASTABOS>>>\n- Reikia pagrindimo, kodėl perkamas „Adobe“.", senas="", q="taip", word_truksta="", ivadas="")
 check(x["pastabos"].startswith("📝 Rengėjo pastabos:") and "pagrindimo" in x["pastabos"] and "pagrindimo" not in x["juodrastis"], "rengėjo pastabos – atskira išvestis")

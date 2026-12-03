@@ -43,7 +43,7 @@ def sablono_atspaudai(tpl_dir):
 def validate_code(tpl_dir):
     src = open(os.path.join(HERE, "validate_v3.py"), encoding="utf-8").read()
     assert src.count("# __ROBUST__") == 1 and src.count("SABLONO_TEKSTAI = []") == 1
-    src = src.replace("# __ROBUST__", R.FUZZY_SRC.strip("\n") + "\n\n" + R.SKAICIUS_SRC.strip("\n"))
+    src = src.replace("# __ROBUST__", R.FUZZY_SRC.strip("\n") + "\n\n" + R.SKAICIUS_SRC.strip("\n") + "\n\n" + R.KABUTES_SRC.strip("\n"))
     orig = os.path.join(tpl_dir, "..", "originalai")
     fps = sablono_atspaudai([tpl_dir] + ([orig] if os.path.isdir(orig) else []))
     assert len(fps) > 10, len(fps)

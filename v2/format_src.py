@@ -16,6 +16,7 @@ _F_LAUKAI = ("bendrieji_reikalavimai", "punktas", "vykdymo_vieta", "aplinkosaugo
 _F_ATITIKTIS = "Pirkimo objektas atitinka visus šio skyriaus reikalavimus."
 _F_NR = r"\s*(\d{1,2}(?:\.\d{1,3}){1,5})\.\s+"  # kodo sugeneruotas numeris visada baigiasi tašku („4.2.1. “)
 _F_IND = {1: (164, 11), 2: (448, 0), 3: (732, 0)}
+_FMT = {}  # paskutinio formatavimo rezultatas: ok, rankiniai (kiek punktų numerių liko tekstu), klaida
 
 
 def _f_zymeti(xml: str) -> str:
@@ -135,6 +136,16 @@ def _f_be_atitikties_lenteles(xml: str) -> str:
         return xml
     po = xml[b:b + 200].lstrip()
     return xml[:a] + ("" if po.startswith("<w:p") else "<w:p/>") + xml[b:]
+
+
+def _f_rankiniai_numeriai(xml: str) -> int:
+    """Kiek pastraipų prasideda tekstu įrašytu punkto numeriu („4.2. “) be automatinės numeracijos. Tikrinamos visos pastraipos:
+    šablone visas tekstas yra vieno stulpelio lentelėje, o kiekių ir reikalavimų lentelių eilučių numeriai („1.“) šio pavidalo neturi."""
+    n = 0
+    for p in re.findall(r"<w:p(?:\s[^>]*)?>(?:(?!<w:p[ >]).)*?</w:p>", xml, flags=re.S):
+        if "<w:numPr>" not in p and re.match(r"^" + _F_NR + r"\S", _f_matomas(p)):
+            n += 1
+    return n
 
 
 def formatuoti_dokumenta(xml: str) -> str:

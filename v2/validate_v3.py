@@ -255,14 +255,23 @@ def _numeruoti(el, sek_nr, pradzia=1, zemelapis=None):
 
 
 def _nuorodos(tekstas, zemelapis):
-    """Vidinių nuorodų („pagal 3.2 punktą“) numerių atnaujinimas pakeitus numeraciją."""
+    """Vidinių nuorodų („pagal 3.2 punktą“, „7.2–7.4 papunkčiuose“, „punkte 4.2“, „6 skyriuje“) numerių atnaujinimas pakeitus
+    numeraciją. Kiekvienas numeris keičiamas vieną kartą (vienu praėjimu), todėl grandinės 4.3 -> 4.2 -> 4.5 nesusidaro."""
     if not zemelapis:
         return tekstas
+    sk = {k[1:]: v for k, v in zemelapis.items() if k.startswith("§") and k[1:] != v}
+    if sk:
+        tekstas = re.sub(r"(?<![\d.,])(\d{1,2})(?=(?:\s*(?:ir|bei|arba|[–—-]|,)\s*\d{1,2})*\s+skyri(?:uje|aus|uose)\b)",
+                         lambda m: sk.get(m.group(1), m.group(1)), tekstas)
+    jungtis = r"(?:\s*(?:ir|bei|arba|[–—-]|,)\s*\d+(?:\.\d+)+\.?)*"
+    rx = (r"(?<![\d.])(\d+(?:\.\d+)+)(?=\.?" + jungtis + r"\s*(?:punkt|p\.|papunk|dal[iy]|lentel))"   # numeris (sąrašas, intervalas) prieš žodį
+          r"|((?:punkt\w*|papunk\w*)\s+)(\d+(?:\.\d+)+" + jungtis + r")")                              # numeris po žodžio
 
     def rep(m):
-        n = m.group(1)
-        return zemelapis.get(n, n) if zemelapis.get(n, n) != n else n
-    return re.sub(r"(?<![\d.])(\d+(?:\.\d+)+)(?=\.?\s*(?:punkt|p\.|papunk|dal[iy]|lentel|ir\s+\d+\.\d))", rep, tekstas)
+        if m.group(1):
+            return zemelapis.get(m.group(1), m.group(1))
+        return m.group(2) + re.sub(r"\d+(?:\.\d+)+", lambda x: zemelapis.get(x.group(0), x.group(0)), m.group(3))
+    return re.sub(rx, rep, tekstas)
 
 
 def _stulpeliai(antraste):
@@ -283,6 +292,19 @@ def _stulpeliai(antraste):
     return ix
 
 
+def _lygiagretus(antrastes):
+    """Ar stulpelių antraštės žymi lygiagrečias prekes ar grupes („I grupė“ / „II grupė“, „1 dalis“ / „2 dalis“, „A“ / „B“,
+    „Nešiojamasis kompiuteris“ / „Stacionarus kompiuteris“), o ne skirtingus požymius („Aprašymas“ / „Įrodymas“)."""
+    zod = []
+    for a in antrastes:
+        z = [w for w in re.findall(r"[a-z]+", _ascii(a)) if len(w) > 1 and not re.fullmatch(r"[ivx]+", w)]
+        zod.append(set(w[:5] for w in z))
+    if all(not z for z in zod):
+        return True
+    bendri = set.intersection(*zod) if all(zod) else set()
+    return bool(bendri) or all(re.search(r"grup|dal[iy]|tip|variant|model|komplekt|pozicij", _ascii(a)) for a in antrastes)
+
+
 def _ar_antraste(row):
     a = " ".join(_ascii(c) for c in row)
     return bool(re.search(r"eil|pavadin|reikalav|kiek|mat|reiksm|parametr", a)) and not any(re.search(r"\d{2,}", c) for c in row)
@@ -293,6 +315,10 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
     verte_info = ""
     # valdymo simboliai sugadintų Word XML
     juodrastis = re.sub("[\x00-\x08\x0b\x0c\x0e-\x1f\ue000-\uf8ff\ufffe\uffff]", "", juodrastis or "")
+    try:
+        juodrastis = _kabutes(juodrastis)
+    except Exception:
+        pass
     meta = _json(raw)
     meta = {str(k): ("" if v is None else v) for k, v in meta.items()}
     b = _json(busena)
@@ -323,17 +349,29 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
 
     # ---- elementai ir numeracija (pirmas praėjimas – nuorodų žemėlapiui) ----
     zem = {}
+    # juodraščio skyriaus numeris -> Word šablono skyriaus numeris (raktas „§N“): juodraštis gali turėti kitokį skyrių skaičių
+    for ln in juodrastis.split("\n"):
+        h = _antraste(ln)
+        m = re.match(r"^(\d{1,2})\s*[.)]", _svarus(re.sub(r"^#+\s*", "", ln.strip()))) if h and h[0] != "titulas" else None
+        if m:
+            zem.setdefault("§" + m.group(1), str(SEK_NR.get(h[0], 4)))
 
     # ---- 1. Sąvokos ----
     apibreztis, papildomos_savokos, ne_savokos = "", [], []
+    obj_def, rus_def = "", None
     for e in _elementai(sum([l for _, l in grupes.get("savokos", [])], [])):
         if "tbl" in e:
             continue
         m = re.match(r"^(.{2,60}?)\s+[–—-]\s+(.+)$", e["t"])
         terminas = _ascii(m.group(1)).strip(" „“\"") if m else ""
-        if m and terminas in OBJEKTO_SAVOKOS:
-            if not apibreztis or terminas == "pirkimo objektas":
-                apibreztis = m.group(2).strip()
+        if m and terminas == "pirkimo objektas":
+            obj_def = m.group(2).strip()
+        elif m and terminas in OBJEKTO_SAVOKOS:
+            # „Prekės – …“ / „Paslaugos – …“: jei yra ir atskira „Pirkimo objektas“ sąvoka, tai papildoma sąvoka (ji neprarandama);
+            # jei „Pirkimo objektas“ neapibrėžtas – pirmoji tokia sąvoka naudojama kaip jo apibrėžtis
+            if rus_def is None:
+                rus_def = (e["t"], m.group(2).strip(), terminas)
+            papildomos_savokos.append(e["t"])
         elif m and terminas in STANDARTINES_SAVOKOS:
             continue
         elif _sablono(e["t"]):
@@ -342,13 +380,21 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
             papildomos_savokos.append(e["t"])
         else:  # 1 skyriuje atsidūrusi eilutė, kuri nėra sąvoka – keliama į aprašymą, kad nedingtų
             ne_savokos.append(e["t"])
+    if obj_def:
+        apibreztis = obj_def
+    elif rus_def:
+        apibreztis = rus_def[1]
+        papildomos_savokos.remove(rus_def[0])
+        rus_def = None
     if not apibreztis:
         apibreztis = _t(meta, "pirkimo_objekto_apibreztis") or _t(b, "pirkimo_objektas")
     apibreztis = re.sub(r"\s*\(toliau\s*[–-][^)]*\)\s*\.?\s*$", "", apibreztis).strip().rstrip(".")
     apibreztis = re.sub(r"^pirkimo objektas\s*[–—-]\s*", "", apibreztis, flags=re.I)
     if not apibreztis:
         klaidos.append("Juodraštyje nerastas pirkimo objekto apibrėžimas (1 skyrius, „Pirkimo objektas – …“).")
-    apib_tekstas = apibreztis + " (toliau – " + S["obj"] + ")."
+    # „(toliau – Prekės)“ nerašoma, jei ta pati sąvoka juodraštyje apibrėžta atskirai
+    atskira = bool(rus_def) and rus_def[2] == _ascii(S["obj"])
+    apib_tekstas = apibreztis + ("." if atskira else " (toliau – " + S["obj"] + ").")
     for i, sv in enumerate(papildomos_savokos):
         apib_tekstas += "\n1." + str(5 + i) + ". " + sv
 
@@ -508,6 +554,8 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
         t = e["t"]
         a = _ascii(t)
         if re.match(r"^(\d+\s+)?lentele\.?$", a) or re.match(r"^(perkam|pirkimo objekta sudaro)", a) and t.rstrip().endswith(":"):
+            if e.get("sen"):  # kiekių lentelės įžanga Word šablone visada yra 3.1 punktas
+                zem.setdefault(e["sen"], "3.1")
             continue
         sb = _sablono(t)
         if sb:
@@ -539,6 +587,13 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
         verte_info = ("Į dokumentą įrašyta maksimali Sutarties vertė – " + _eur(sv) + " Eur be PVM (10 proc. – " + _eur(sv * 0.1) +
                       " Eur). Jei ji neteisinga, parašykite teisingą vertę ir vėl „generuok“.")
 
+    if kt in ("fiksuoto_ikainio", "kintamo_ikainio") and re.search(
+            r"(?<![a-z])isipareigoja[^.;\n]{0,80}\b(nupirkti|uzsakyti|isigyti|pirkti)\b[^.;\n]{0,80}\bvis[aą]\b", _ascii(kainodara + "\n" + juodrastis)):
+        pastabos.append("Juodraštyje Užsakovas įsipareigoja nupirkti visą kiekį, o pasirinkto įkainių šablono 3 skyriaus standartinėse "
+                        "nuostatose rašoma „bus perkamas pagal poreikį“ ir „neįsipareigoja“ – Word faile šios vietos prieštaraus viena "
+                        "kitai. Pasitarkite su pirkimų specialistu: arba rinkitės kainodarą „b. Fiksuota kaina“, arba pataisykite "
+                        "3 skyriaus nuostatas Word faile.")
+
     # ---- 4. Aprašymas: pastraipos ir (jei juodraštyje yra) reikalavimų lentelė ----
     req, sekc_kiek = [], sum(1 for e in apr if "tbl" in e)
     for i, e in enumerate(apr):
@@ -552,7 +607,38 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
             if sekc_kiek > 1:
                 req.append({"req_eil": " ", "req_tema": apr[i - 1]["t"].rstrip(": "), "req_reiksme": " "})
             apr[i - 1]["praleisti"] = True
-        for r in (rows[1:] if ant else rows):
+        duom = rows[1:] if ant else rows
+        # Keli reikšmių stulpeliai (pvz. „Reikalavimas | I grupė | II grupė“): Word šablono lentelėje yra vienas reikšmės stulpelis
+        # ir stulpelis Tiekėjo siūlomai specifikacijai, todėl kiekvienas stulpelis tampa atskira lentelės dalimi su savo antrašte –
+        # Tiekėjas kiekvienai grupei pildo atskiras eilutes, ir nesusimaišo, kuri reikšmė kuriai grupei.
+        grup = []
+        if ant and "reiksme" not in ix:
+            be_nr = [j for j in range(len(ant)) if j != ix.get("nr", -1)]
+            if "nr" not in ix and len(ant) >= 3 and duom and all(re.match(r"^\d*\.?$", r[0]) for r in duom if r):
+                be_nr = be_nr[1:]
+            ip0 = ix.get("pav", be_nr[0] if be_nr else 0)
+            grup = [j for j in be_nr if j != ip0 and j not in (ix.get("kiek", -1), ix.get("mat", -1)) and ant[j].strip()
+                    and not re.search(r"siulom|tiekej|pastab|komentar", _ascii(ant[j]))]
+            if len(grup) < 2 or len(ant[ip0]) > 60 or any(len(ant[j]) > 60 for j in grup) or not _lygiagretus([ant[j] for j in grup]):
+                grup = []
+        if grup:
+            for j in grup:
+                req.append({"req_eil": " ", "req_tema": ant[j].rstrip(": "), "req_reiksme": " "})
+                for r in duom:
+                    tema = r[ip0] if ip0 < len(r) else ""
+                    reiksme = r[j] if j < len(r) else ""
+                    if not tema and not reiksme:
+                        continue
+                    if not any(r[x] for x in grup if x < len(r)):  # eilutė be reikšmių – potemės antraštė
+                        req.append({"req_eil": " ", "req_tema": tema, "req_reiksme": " "})
+                    elif reiksme:
+                        nr = sum(1 for x in req if x["req_eil"].strip()) + 1
+                        req.append({"req_eil": str(nr) + ".", "req_tema": tema or " ", "req_reiksme": reiksme})
+            pastabos.append("4 skyriaus lentelė su atskirais stulpeliais (" + ", ".join(ant[j] for j in grup) + ") Word dokumente išdėstyta "
+                            "dalimis – po vieną kiekvienam stulpeliui: šablono lentelėje yra vienas reikšmės stulpelis ir stulpelis "
+                            "Tiekėjo siūlomai specifikacijai.")
+            continue
+        for r in duom:
             kiti = [j for j in range(len(r)) if j != ix.get("nr", -1)]
             if "nr" not in ix and len(r) >= 3 and re.match(r"^\d*\.?$", r[0]):
                 kiti = list(range(1, len(r)))
@@ -572,6 +658,11 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
                 req.append({"req_eil": str(nr) + ".", "req_tema": tema or " ", "req_reiksme": reiksme or " "})
     apr_t = [e for e in apr if "tbl" not in e and not e.get("praleisti")]
     _numeruoti(apr_t, 4, 1, zem)
+    lent_nr = "4." + str(max([int(e["nr"].split(".")[1]) for e in apr_t if e["lv"] == 1] or [0]) + 1)
+    if req:
+        for e in apr:
+            if "tbl" not in e and e.get("praleisti") and e.get("sen"):
+                zem[e["sen"]] = lent_nr
 
     # ---- 5. Vieta ----
     vt_el = filtruoti(_lygiai([e for e in _elementai(sum([l for _, l in grupes.get("vieta", [])], [])) if "tbl" not in e]), "vieta")
@@ -620,8 +711,7 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
     bendrieji = [eilute(e) for e in apr_t]
     if req:
         rezimas = "lentele"
-        nr = (max([int(e["nr"].split(".")[1]) for e in apr_t if e["lv"] == 1] or [0]) + 1)
-        bendrieji.append("4." + str(nr) + ". Techniniai reikalavimai ir Tiekėjo siūlomos reikšmės nurodyti lentelėje:")
+        bendrieji.append(lent_nr + ". Techniniai reikalavimai ir Tiekėjo siūlomos reikšmės nurodyti lentelėje:")
     else:
         rezimas = "tekstas"
         req = [{"req_eil": "1.", "req_tema": ATITIKTIS, "req_reiksme": "Atitinka"}]
@@ -715,6 +805,11 @@ def main(raw: str = "", juodrastis: str = "", busena: str = "") -> dict:
         "aplinkosaugos_reikalavimai": aplinkosauga,
         "papildomos_apmokejimo_salygos": apmokejimas,
     }
+    # nuorodos lentelių langeliuose („reikalavimai nurodyti 4 skyriuje“, „pagal 6.3 punktą“)
+    for p_ in prekes:
+        p_["prek_pavadinimas"] = _nuorodos(p_["prek_pavadinimas"], zem)
+    for r_ in req:
+        r_["req_tema"], r_["req_reiksme"] = _nuorodos(r_["req_tema"], zem), _nuorodos(r_["req_reiksme"], zem)
     json_final = json.dumps(data, ensure_ascii=False)
     if len(json_final) > 78000:  # Dify Code mazgo eilutės riba ~80 000 simb.
         klaidos.append("Specifikacija per ilga vienam Word generavimui – sutrumpinkite reikalavimus arba skaidykite į kelis dokumentus.")

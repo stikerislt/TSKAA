@@ -346,7 +346,7 @@ _PAS_NAUJA = ("Prieš tai paklaus, ar juodraštį norite gauti iš karto Word fo
 _pas = wf["features"]["opening_statement"]
 assert _pas.count(_PAS_SENA) == 1, "pasisveikinimo tekstas pasikeitė – patikrinkite 3 žingsnį"
 wf["features"]["opening_statement"] = _pas.replace(_PAS_SENA, _PAS_NAUJA)
-LAIDA = "11-23 nr. 10"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
+LAIDA = "12-03 nr. 11"  # keičiama su kiekvienu pateiktu paketu, kad Dify programų sąraše būtų matyti, kuri versija atidaryta
 d["app"]["name"] = "Viešųjų pirkimų AI agentas v2 (" + LAIDA + ")"
 d["app"]["description"] = "Laida " + LAIDA + ". Kai informacijos pakanka, agentas klausia, ar juodraštį pateikti Word formatu; „generuok“ / „word“ visada baigiasi Word nuoroda tame pačiame žingsnyje."
 if "site" in d:
@@ -380,10 +380,14 @@ _pc = _pc.replace(_fl_old, """                if info.filename in _PARTS:
                     text = raw.decode("utf-8")
                     naujas = None
                     if info.filename == "word/document.xml":
+                        _FMT.clear()
                         try:
                             naujas = formatuoti_dokumenta(text)
-                        except Exception:
-                            naujas = None  # formatavimas nepavyko – paliekamas paprastas laukelių pašalinimas
+                            _FMT["ok"] = bool(naujas)
+                            _FMT["rankiniai"] = _f_rankiniai_numeriai(naujas or "")
+                        except Exception as e:
+                            naujas = None  # formatavimas nepavyko – paliekamas paprastas laukelių pašalinimas (apie tai pranešama)
+                            _FMT["klaida"] = str(e)[:120]
                     text = naujas if naujas else _unwrap_sdt_xml(text)
                     raw = text.encode("utf-8")""")
 _anchor = "def _share_token(file_url: str) -> str:"
@@ -396,10 +400,37 @@ _fn_old = """                elif flatten_note:
 assert _pc.count(_fn_old) == 1, _pc.count(_fn_old)
 _pc = _pc.replace(_fn_old, """                elif not flatten_note:
                     user_message += (
-                        "\\n\\n⚠️ Word formatavimas neatliktas: nenurodyti GRAPH_TENANT_ID, GRAPH_CLIENT_ID ir GRAPH_CLIENT_SECRET "
-                        "kintamieji. Visas tekstas dokumente yra, bet punktai nesuskaidyti į atskiras pastraipas."
+                        "\\n\\n⚠️ Automatinė numeracija nepritaikyta: Dify programoje neįrašytas GRAPH_CLIENT_SECRET (Env). "
+                        "Visas tekstas dokumente yra, bet punktų numeriai įrašyti tekstu ir punktai nesuskaidyti į atskiras pastraipas. "
+                        "Administratorius turi įrašyti reikšmę ir paspausti Publish – tada parašykite **generuok** dar kartą."
                     )
 """ + _fn_old)
+# pranešimas apie numeraciją: pasakoma tiksliai, kas dokumente automatiška, o kas įrašyta tekstu (vartotojo klausimas, 2026-12-03)
+_ok_old = """                if flatten_note == "ok":
+                    user_message += (
+                        "\\n\\n📝 Dokumentas suformatuotas kaip paprastas tekstas "
+                        "(laukeliai pašalinti, pastraipos ir numeracija sutvarkytos automatiškai)."
+                    )"""
+assert _pc.count(_ok_old) == 1, _pc.count(_ok_old)
+_pc = _pc.replace(_ok_old, """                if flatten_note == "ok" and _FMT.get("ok") and not _FMT.get("rankiniai"):
+                    user_message += (
+                        "\\n\\n📝 Punktų numeracija dokumente automatinė (Word sąrašas): įterpus ar pašalinus punktą, kiti punktai "
+                        "persinumeruoja patys. Nuorodos tekste (pvz. „6.3 punkte“) ir lentelių eilučių numeriai įrašyti tekstu – "
+                        "po tokių pakeitimų juos peržiūrėkite."
+                    )
+                elif flatten_note == "ok" and _FMT.get("ok"):
+                    user_message += (
+                        "\\n\\n⚠️ Punktų numeracija dokumente automatinė, išskyrus " + str(_FMT.get("rankiniai")) + " pastraipą(-as), "
+                        "kur numeris liko įrašytas tekstu – peržiūrėkite jas Word faile."
+                    )
+                elif flatten_note == "ok":
+                    user_message += (
+                        "\\n\\n⚠️ Automatinė numeracija nepritaikyta (formatavimo klaida" + ((": " + str(_FMT.get("klaida"))) if _FMT.get("klaida") else "")
+                        + "). Visas tekstas dokumente yra, bet punktų numeriai įrašyti tekstu. Praneškite administratoriui."
+                    )""")
+_g_old = "⚠️ Nepavyko pašalinti Word laukų automatiškai (Graph): "
+assert _pc.count(_g_old) == 1
+_pc = _pc.replace(_g_old, "⚠️ Automatinė numeracija nepritaikyta – nepavyko sutvarkyti Word failo per Graph, todėl punktų numeriai liko įrašyti tekstu: ")
 _old = """                if not parts:
                     parts.append("""
 assert _pc.count(_old) == 1
